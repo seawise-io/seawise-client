@@ -25,6 +25,8 @@ jobs:
       id-token: write # Keyless cosign signing via GitHub OIDC
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+        with:
+          persist-credentials: false
 
       - name: Validate version
         env:
