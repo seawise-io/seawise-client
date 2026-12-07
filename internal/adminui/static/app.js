@@ -374,14 +374,10 @@
   function renderUpdate(status, label) {
     var u = find(status, function (s) { return s.updates; }, function (v) { return v && typeof v === "object"; }) || {};
     var text = "";
-    var line = label ? label + "." : "";
     if (u.available && u.available.version) {
       text = "Version " + u.available.version + " is available. This Agent does not update itself: recreate its container with the new image.";
-      line += " Version " + u.available.version + " is available.";
     } else if (u.state === "expired") {
       text = "Update information could not be verified because it has expired. Your apps are not affected.";
-    } else if (u.state === "ok") {
-      line += " Up to date.";
     }
     var box = $("update");
     box.textContent = text;
@@ -392,7 +388,26 @@
       box.appendChild(more);
     }
     box.hidden = !text;
-    $("settings-version").textContent = line.trim();
+    var sv = $("settings-version");
+    sv.textContent = "";
+    sv.appendChild(el("span", "", label || "Unknown version"));
+    var badge = null;
+    if (u.available && u.available.version) {
+      badge = el("span", "pill pill-warn ver-badge");
+      badge.appendChild(svgIcon(["M12 19V5", "M5 12l7-7 7 7"]));
+      badge.appendChild(document.createTextNode("Update available: " + u.available.version));
+    } else if (u.state === "ok") {
+      badge = el("span", "pill pill-ok ver-badge");
+      badge.appendChild(svgIcon(["M20 6 9 17l-5-5"]));
+      badge.appendChild(document.createTextNode("Up to date"));
+    } else if (u.state === "pending") {
+      badge = el("span", "pill pill-muted ver-badge", "Checking for updates");
+    } else if (u.state === "expired" || u.state === "error") {
+      badge = el("span", "pill pill-warn ver-badge", "Could not check for updates");
+    } else if (u.state === "not_configured" || u.state === "disabled") {
+      badge = el("span", "pill pill-muted ver-badge", "Update checks are off");
+    }
+    if (badge) sv.appendChild(badge);
   }
   function renderClock(status) {
     var c = find(status, function (s) { return s.clock; }, function (v) { return v && typeof v === "object"; }) || {};

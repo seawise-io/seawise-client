@@ -142,6 +142,8 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px
 .pill-warn .pill-dot { background: transparent; border: 1.5px solid var(--warn); }
 .pill-paused .pill-dot { width: 8px; height: 9px; border-radius: 0; background: none; border-left: 2.5px solid var(--warn); border-right: 2.5px solid var(--warn); border-top: 0; border-bottom: 0; }
 .pill-busy .pill-dot { background: var(--warn); border: 0; animation: pulse 1.5s infinite; }
+#settings-version { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.ver-badge svg { width: 12px; height: 12px; }
 .pill-muted { background: #1F1F1F; color: var(--text-2); border: 1px solid var(--border-2); }
 .pill-muted .pill-dot { background: #737373; }
 .pill-off { background: #1F1F1F; color: var(--text-2); border: 1px solid var(--border-2); }
