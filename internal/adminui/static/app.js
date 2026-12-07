@@ -154,7 +154,7 @@
     ["pair-dialog", "delete-dialog", "disconnect-dialog", "password-dialog", "add-dialog"].forEach(function (id) { if ($(id).open) $(id).close(); });
   }
   function agentName() {
-    return (account && account.server_name) || pairInfo.server_name || $("pair-name").value.trim() || "This agent";
+    return (account && account.server_name) || pairInfo.server_name || $("pair-name").value.trim() || "This Agent";
   }
 
   // Apps: one row per app, with what the review list says about it.
@@ -360,9 +360,9 @@
     var b = status && typeof status === "object" ? (status.version ? status : status.status || {}) : {};
     account = b.account && typeof b.account === "object" ? b.account : null;
     version = typeof b.version === "string" ? b.version : "";
-    var label = version ? "Seawise.io agent " + (/^\d/.test(version) ? "v" : "") + version : "";
+    var label = version ? "Seawise.io Agent " + (/^\d/.test(version) ? "v" : "") + version : "";
     $("version-footer").textContent = label;
-    $("auth-version").textContent = label || "Seawise.io agent";
+    $("auth-version").textContent = label || "Seawise.io Agent";
     $("agent-id").textContent = account && account.server_id ? account.server_id : "";
     $("agent-id-row").hidden = !(account && account.server_id);
     renderUpdate(status, label);
@@ -382,7 +382,7 @@
     var text = "";
     var line = label ? label + "." : "";
     if (u.available && u.available.version) {
-      text = "Version " + u.available.version + " is available. This agent does not update itself: recreate its container with the new image.";
+      text = "Version " + u.available.version + " is available. This Agent does not update itself: recreate its container with the new image.";
       line += " Version " + u.available.version + " is available.";
     } else if (u.state === "expired") {
       text = "Update information could not be verified because it has expired. Your apps are not affected.";
@@ -432,7 +432,7 @@
       meta.textContent = "Approve the code on Seawise.io to finish connecting." + (s.error ? " " + s.error : "");
     } else if (pairState === "reconnect") {
       text = "Needs reconnecting";
-      meta.textContent = "Connect again, then choose to reconnect this agent when you approve the code on Seawise.io.";
+      meta.textContent = "Connect again, then choose to reconnect this Agent when you approve the code on Seawise.io.";
     } else if (s.error) {
       meta.textContent = s.error;
     } else {
@@ -443,7 +443,7 @@
     $("topbar").className = "topbar" + (pairState === "paired" ? "" : " warn");
     $("agent-name").textContent = agentName();
     $("settings-name").textContent = agentName();
-    $("disconnect-title").textContent = "Disconnect " + ((account && account.server_name) || pairInfo.server_name || "this agent") + "?";
+    $("disconnect-title").textContent = "Disconnect " + ((account && account.server_name) || pairInfo.server_name || "this Agent") + "?";
   }
 
   function fmtBytes(n) {
@@ -729,7 +729,7 @@
         $("disconnect-dialog").close();
         if (!r.ok) say(r.body.error || "Failed to disconnect.", "error");
         else if (r.body.told) say("Disconnected from Seawise.io.");
-        else say("Disconnected on this computer, but Seawise.io could not be reached. Remove this agent on Seawise.io.", "warning");
+        else say("Disconnected on this computer, but Seawise.io could not be reached. Remove this Agent on Seawise.io.", "warning");
         refresh();
         loadPair().then(function () { $("pair-open").hidden ? heading("dashboard").focus() : $("pair-open").focus(); });
       });

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Seawise.io agent</title>
+<title>Seawise.io Agent</title>
 <link rel="icon" type="image/svg+xml" href="/static/agent-favicon-black.svg" media="(prefers-color-scheme: light)">
 <link rel="icon" type="image/svg+xml" href="/static/agent-favicon-white.svg" media="(prefers-color-scheme: dark)">
 <link rel="preload" href="/static/geist.woff2" as="font" type="font/woff2" crossorigin>
@@ -17,12 +17,12 @@
 <div id="auth" class="auth" hidden>
 <div class="dots dots-auth" aria-hidden="true"></div>
 <main class="auth-inner">
-<p class="lockup lockup-center"><img src="/static/seawise-logo.svg" alt="Seawise.io" width="103" height="20"><span class="lockup-rule" aria-hidden="true"></span><span class="lockup-word">agent</span></p>
+<p class="lockup lockup-center"><img src="/static/seawise-logo.svg" alt="Seawise.io" width="103" height="20"><span class="lockup-rule" aria-hidden="true"></span><span class="lockup-word">Agent</span></p>
 
 <form id="setup" class="auth-card" hidden>
 <p class="step">Step 1 of 4</p>
 <h2 tabindex="-1">Set a password</h2>
-<p class="lead">This password protects this page on your network. You will use it each time you open the agent.</p>
+<p class="lead">This password protects this page on your network. You will use it each time you open the Agent.</p>
 <label class="label" for="setup-password">New password</label>
 <input id="setup-password" name="password" type="password" autocomplete="new-password" maxlength="72" required aria-describedby="setup-password-hint">
 <p id="setup-password-hint" class="hint">At least 10 characters.</p>
@@ -30,13 +30,13 @@
 <input id="setup-confirm" name="confirm" type="password" autocomplete="new-password" maxlength="72" required>
 <p id="setup-error" class="form-error" aria-hidden="true"></p>
 <button type="submit" class="btn btn-primary btn-block btn-lg">Continue</button>
-<p class="fine">For safety, a password can only be set within 5 minutes of the agent starting.</p>
+<p class="fine">For safety, a password can only be set within 5 minutes of the Agent starting.</p>
 </form>
 
 <section id="wizard" class="auth-card" hidden>
 <form id="wiz-name" data-step hidden>
 <p class="step">Step 2 of 4</p>
-<h2 tabindex="-1">Name this agent</h2>
+<h2 tabindex="-1">Name this Agent</h2>
 <p class="lead">Pick a name you will recognise in your Seawise.io account, like the computer it runs on.</p>
 <label class="label" for="wiz-agent-name">Agent name</label>
 <input id="wiz-agent-name" type="text" maxlength="100" placeholder="Home server" required>
@@ -56,7 +56,7 @@
 <form id="wiz-app" data-step hidden>
 <p class="step">Step 4 of 4</p>
 <h2 tabindex="-1">Add your first app</h2>
-<p class="lead">Point the agent at an app on your network. You can add more later.</p>
+<p class="lead">Point the Agent at an app on your network. You can add more later.</p>
 <label class="label" for="wiz-app-name">Name</label>
 <input id="wiz-app-name" type="text" maxlength="100" placeholder="Jellyfin" required>
 <div class="field-pair">
@@ -72,23 +72,23 @@
 
 <section id="closed" class="auth-card" hidden>
 <h2 tabindex="-1">Setup closed</h2>
-<p class="lead">No password was set within 5 minutes of the agent starting, so setup has closed. This stops anyone else on your network from setting it first.</p>
+<p class="lead">No password was set within 5 minutes of the Agent starting, so setup has closed. This stops anyone else on your network from setting it first.</p>
 <p class="steps-title">To set your password:</p>
 <ol class="steps">
-<li>Restart the agent. With Docker, restart its container.</li>
+<li>Restart the Agent. With Docker, restart its container.</li>
 <li>Open this page again and set a password straight away.</li>
 </ol>
 </section>
 
 <form id="login" class="auth-card" hidden>
 <h2 tabindex="-1">Sign in</h2>
-<p class="lead">Enter the password for this agent.</p>
+<p class="lead">Enter the password for this Agent.</p>
 <label class="label" for="login-password">Password</label>
 <input id="login-password" name="password" type="password" autocomplete="current-password" required>
 <p id="login-error" class="form-error" aria-hidden="true"></p>
 <button type="submit" class="btn btn-primary btn-block btn-lg">Sign in</button>
 </form>
-<p class="auth-version" id="auth-version">Seawise.io agent</p>
+<p class="auth-version" id="auth-version">Seawise.io Agent</p>
 </main>
 </div>
 
@@ -96,7 +96,7 @@
 <aside class="sidebar">
 <div class="sidebar-brand">
 <div class="dots dots-brand" aria-hidden="true"></div>
-<p class="lockup"><img src="/static/seawise-logo.svg" alt="Seawise.io" width="103" height="20"><span class="lockup-rule" aria-hidden="true"></span><span class="lockup-word">agent</span></p>
+<p class="lockup"><img src="/static/seawise-logo.svg" alt="Seawise.io" width="103" height="20"><span class="lockup-rule" aria-hidden="true"></span><span class="lockup-word">Agent</span></p>
 </div>
 <nav class="nav" aria-label="Main">
 <a class="nav-link" id="nav-apps" href="#/apps">Apps<span class="nav-count" id="nav-apps-count"></span></a>
@@ -112,7 +112,7 @@
 <div class="main-col">
 <header class="topbar" id="topbar">
 <div class="topbar-info">
-<p class="agent-name" id="agent-name">This agent</p>
+<p class="agent-name" id="agent-name">This Agent</p>
 <p class="pill pill-warn" id="status-badge"><span class="pill-dot" aria-hidden="true"></span><span id="status-text">Not connected</span></p>
 <p id="pair-state" class="topbar-meta" role="status" aria-live="polite"></p>
 </div>
@@ -161,7 +161,7 @@
 
 <section id="page-settings" class="page page-narrow" aria-labelledby="settings-heading" hidden>
 <div class="page-head"><h1 id="settings-heading" tabindex="-1">Settings</h1></div>
-<h2 class="group-title">This agent</h2>
+<h2 class="group-title">This Agent</h2>
 <div class="set-card">
 <div class="set-row"><div><p class="set-label">Name</p><p class="set-value" id="settings-name"></p></div></div>
 <div class="set-row" id="agent-id-row" hidden><div><p class="set-label">Agent ID</p><p class="set-value mono" id="agent-id"></p></div></div>
@@ -183,7 +183,7 @@
 <dialog id="pair-dialog" class="modal" aria-labelledby="pair-dialog-title">
 <h2 id="pair-dialog-title" class="modal-title">Connect to your Seawise.io account</h2>
 <form id="pair-form">
-<p class="modal-text">Give this agent a name so you can spot it in your account.</p>
+<p class="modal-text">Give this Agent a name so you can spot it in your account.</p>
 <label class="label" for="pair-name">Agent name</label>
 <input id="pair-name" name="server_name" type="text" maxlength="100" aria-describedby="pair-name-hint">
 <p id="pair-name-hint" class="hint">For example Home server or Office NAS.</p>
@@ -204,7 +204,7 @@
 </dialog>
 
 <dialog id="disconnect-dialog" class="modal" aria-labelledby="disconnect-title" aria-describedby="disconnect-message">
-<h2 id="disconnect-title" class="modal-title">Disconnect this agent?</h2>
+<h2 id="disconnect-title" class="modal-title">Disconnect this Agent?</h2>
 <div id="disconnect-message">
 <p class="modal-text">Your apps go offline and their links stop working. If you connect again later, each app gets a new link.</p>
 <p class="modal-text">Your apps and settings stay on this computer. Just need a break? Use <strong>Pause all</strong> instead, which keeps your links.</p>
@@ -218,7 +218,7 @@
 <dialog id="add-dialog" class="modal modal-wide" aria-labelledby="add-title">
 <h2 id="add-title" class="modal-title">Add an app</h2>
 <form id="add-app">
-<p class="modal-text">Point the agent at an app on your network.</p>
+<p class="modal-text">Point the Agent at an app on your network.</p>
 <label class="label" for="app-name">Name</label>
 <input id="app-name" name="name" type="text" maxlength="100" required>
 <div class="field-pair">
