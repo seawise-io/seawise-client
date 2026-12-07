@@ -26,7 +26,7 @@
     ["setup", "closed", "login", "wizard"].forEach(function (x) { $(x).hidden = x !== id; });
     $("auth").hidden = signedIn;
     $("dashboard").hidden = !signedIn;
-    if (!signedIn) { closeMenus(false); closeDialogs(); }
+    if (!signedIn) closeDialogs();
     if (view && view !== id) heading(id).focus();
     view = id;
   }
@@ -44,7 +44,6 @@
       $("page-" + p).hidden = p !== name;
       if (p === name) $("nav-" + p).setAttribute("aria-current", "page"); else $("nav-" + p).removeAttribute("aria-current");
     });
-    closeMenus(false);
     if (focus && changed && view === "dashboard") heading("dashboard").focus();
   }
   function say(text, kind) {
@@ -71,6 +70,7 @@
       method: method, headers: headers, credentials: "same-origin",
       body: body === undefined ? undefined : JSON.stringify(body)
     }).then(function (r) {
+      if (r.status === 401 && view === "dashboard" && path !== "/api/auth/status") refresh();
       return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, body: j }; });
     });
   }
@@ -169,21 +169,20 @@
     });
   }
   // keepFocus puts the keyboard focus back on the same control after the
-  // list is rebuilt, or on the app's menu button, or on the page heading.
+  // list is rebuilt, or on another control of the same app, or on the page heading.
   function keepFocus(ul, keep, fallback) {
     if (!keep) return;
     var controls = Array.prototype.slice.call(ul.querySelectorAll("button"));
     var same = controls.filter(function (b) { return b.dataset.localId === keep.id; });
     var exact = same.filter(function (b) { return b.dataset.action === keep.action; });
-    var menu = same.filter(function (b) { return b.dataset.action === "menu"; });
-    (exact[0] || menu[0] || same[0] || $(fallback)).focus();
+    (exact[0] || same[0] || $(fallback)).focus();
   }
   function focused(ul) {
     var active = document.activeElement;
     return active && ul.contains(active) ? { id: active.dataset.localId, action: active.dataset.action } : null;
   }
   var REASONS = {
-    "this machine": "this computer itself", "public address": "a public address",
+    "public address": "a public address",
     "mail port": "a mail port", "network gateway": "your network gateway"
   };
   function joinPlain(list) {
@@ -200,67 +199,18 @@
     if (!a.subdomain) return ["pill-muted", "Syncing"];
     return ["pill-ok", "Online"];
   }
-  function closeMenus(refocus) {
-    Array.prototype.forEach.call(document.querySelectorAll(".menu"), function (m) {
-      if (m.hidden) return;
-      m.hidden = true;
-      var b = m.parentNode.querySelector("[data-action='menu']");
-      b.setAttribute("aria-expanded", "false");
-      if (refocus) b.focus();
-    });
+  function svgIcon(paths) {
+    var NS = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("width", "16"); svg.setAttribute("height", "16"); svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
+    paths.forEach(function (d) { var e = document.createElementNS(NS, "path"); e.setAttribute("d", d); svg.appendChild(e); });
+    return svg;
   }
-  function rowMenu(a, name) {
-    var wrap = el("div", "menu-wrap");
-    var b = el("button", "icon-btn", "⋮");
-    b.type = "button";
-    b.setAttribute("aria-label", "More for " + name);
-    b.setAttribute("aria-haspopup", "menu");
-    b.setAttribute("aria-expanded", "false");
-    b.dataset.localId = a.local_id;
-    b.dataset.action = "menu";
-    var menu = el("ul", "menu");
-    menu.setAttribute("role", "menu");
-    menu.setAttribute("aria-label", name);
-    menu.hidden = true;
-    function item(label, cls, fn) {
-      var li = el("li");
-      li.setAttribute("role", "none");
-      var mi = el("button", "menu-item" + (cls ? " " + cls : ""), label);
-      mi.type = "button";
-      mi.setAttribute("role", "menuitem");
-      mi.tabIndex = -1;
-      mi.addEventListener("click", function () { menu.hidden = true; b.setAttribute("aria-expanded", "false"); fn(); });
-      li.appendChild(mi);
-      menu.appendChild(li);
-    }
-    if (a.status === "disabled") item(a.removed_from_account ? "Re-enable" : "Turn on", "", function () { b.focus(); act(a.local_id, "enable"); });
-    else item("Turn off", "", function () { b.focus(); act(a.local_id, "disable"); });
-    item("Delete", "danger", function () { askDelete(a, name, b); });
-    b.addEventListener("click", function (e) {
-      e.stopPropagation();
-      var open = menu.hidden;
-      closeMenus(false);
-      if (!open) return;
-      menu.hidden = false;
-      var r = b.getBoundingClientRect();
-      menu.classList.toggle("menu-up", window.innerHeight - r.bottom < menu.offsetHeight + 12 && r.top > menu.offsetHeight + 12);
-      b.setAttribute("aria-expanded", "true");
-      menu.querySelector("button").focus();
-    });
-    menu.addEventListener("keydown", function (e) {
-      var items = Array.prototype.slice.call(menu.querySelectorAll("button"));
-      var i = items.indexOf(document.activeElement);
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenus(true); }
-      else if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-      else if (e.key === "Home") { e.preventDefault(); items[0].focus(); }
-      else if (e.key === "End") { e.preventDefault(); items[items.length - 1].focus(); }
-      else if (e.key === "Tab") closeMenus(false);
-    });
-    wrap.appendChild(b);
-    wrap.appendChild(menu);
-    return wrap;
-  }
+  var ICON_OPEN = ["M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"];
+  var ICON_TRASH = ["M3 6h18", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2", "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"];
   function askDelete(a, name, from) {
     pendingDelete = { id: a.local_id, name: name, from: from };
     $("delete-title").textContent = "Delete “" + name + "”?";
@@ -289,19 +239,20 @@
     if (apps.length) sub = killed ? "all paused" : pairState !== "paired" ? "not reachable until connected" : on + " of " + apps.length + " enabled";
     $("apps-count").textContent = sub;
     $("apps-empty").hidden = apps.length > 0;
-    apps.forEach(function (a, i) {
+    apps.forEach(function (a) {
       var where = a.host + ":" + a.port;
       var name = a.name || "App at " + where;
       var rv = review[a.local_id] || {};
       var off = a.status === "disabled";
       var li = el("li", "app-row" + (off ? " is-off" : ""));
-      var ic = el("span", "app-icon " + (off ? "tone-off" : "tone-" + (i % 4)), (a.name || "?").charAt(0).toUpperCase());
+      var ic = el("span", "app-icon" + (off ? " is-off" : ""), (a.name || "?").charAt(0).toUpperCase());
       ic.setAttribute("aria-hidden", "true");
       li.appendChild(ic);
       var main = el("div", "app-main");
       main.appendChild(el("span", "app-name", name));
       main.appendChild(el("span", "app-addr", where));
-      var note = rv.refused ? "Connections refused: " + rv.refused : rv.reasons && rv.reasons.length && !off ? reasonText(rv.reasons) : "";
+      var reasons = (rv.reasons || []).filter(function (r) { return r !== "this machine"; });
+      var note = rv.refused ? "Connections refused: " + rv.refused : reasons.length && !off ? reasonText(reasons) : "";
       if (note) {
         main.appendChild(el("span", "app-note" + (rv.refused ? " bad" : ""), note));
         li.className += " is-warn";
@@ -331,14 +282,24 @@
       li.appendChild(swWrap);
       var end = el("div", "app-end");
       if (st[1] === "Online" && /^https:\/\//.test(a.url || "")) {
-        var open = el("a", "btn", "Open");
+        var open = el("a", "icon-btn");
         open.href = a.url;
         open.target = "_blank";
         open.rel = "noopener noreferrer";
-        open.setAttribute("aria-label", "Open " + name);
+        open.title = a.url.replace(/^https:\/\//, "");
+        open.setAttribute("aria-label", "Open " + name + " at " + open.title);
+        open.appendChild(svgIcon(ICON_OPEN));
         end.appendChild(open);
       }
-      end.appendChild(rowMenu(a, name));
+      var del = el("button", "icon-btn icon-danger");
+      del.type = "button";
+      del.title = "Delete";
+      del.setAttribute("aria-label", "Delete " + name);
+      del.dataset.localId = a.local_id;
+      del.dataset.action = "delete";
+      del.appendChild(svgIcon(ICON_TRASH));
+      del.addEventListener("click", function () { askDelete(a, name, del); });
+      end.appendChild(del);
       li.appendChild(end);
       ul.appendChild(li);
     });
@@ -435,14 +396,12 @@
       } else meta.textContent = "Connected to Seawise.io.";
     } else if (pairState === "pending") {
       kind = "pill-warn pill-busy"; text = "Waiting for approval";
-      meta.textContent = "Approve the code on Seawise.io to finish connecting." + (s.error ? " " + s.error : "");
+      meta.textContent = s.error || "Approve the code on Seawise.io.";
     } else if (pairState === "reconnect") {
       text = "Needs reconnecting";
-      meta.textContent = "Connect again, then choose to reconnect this Agent when you approve the code on Seawise.io.";
+      meta.textContent = "Connect again to bring this Agent back.";
     } else if (s.error) {
       meta.textContent = s.error;
-    } else {
-      meta.textContent = "Your apps can't be opened from Seawise.io until you connect.";
     }
     $("status-badge").className = "pill " + kind;
     $("status-text").textContent = text;
@@ -610,6 +569,12 @@
     [["setup-password", "setup-confirm"], ["login-password"], ["password-current"], ["password-new", "password-confirm"]].forEach(function (g) { revealable(g.map($)); });
     route(false);
     window.addEventListener("hashchange", function () { route(true); });
+    setInterval(function () {
+      if (view !== "dashboard" || document.hidden || document.querySelector("dialog[open]")) return;
+      loadStatus();
+      loadPair();
+      if (page === "apps") loadApps();
+    }, 5000);
     $("setup").addEventListener("submit", function (e) {
       e.preventDefault();
       // The server limit is in bytes; accented letters and symbols take 2 to 4.
@@ -755,9 +720,6 @@
     });
     $("access-newest").addEventListener("click", function () { loadAccess(""); });
     $("access-older").addEventListener("click", function () { if (accessCursor) loadAccess(accessCursor); });
-    document.addEventListener("click", function (e) {
-      if (!(e.target.closest && e.target.closest(".menu-wrap"))) closeMenus(false);
-    });
 
     $("password-open").addEventListener("click", function () {
       $("password-form").reset();
