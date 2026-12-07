@@ -379,7 +379,7 @@ func TestStaticServesOnlyEmbeddedAssets(t *testing.T) {
 	s := newServer(t, newStore(t, nil), &testClock{now: t0})
 	for name, ct := range map[string]string{
 		"app.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8",
-		"seawise-logo.svg": "image/svg+xml", "seawise-icon.svg": "image/svg+xml",
+		"seawise-logo.svg": "image/svg+xml", "seawise-icon.svg": "image/svg+xml", "agent-favicon-white.svg": "image/svg+xml", "agent-favicon-black.svg": "image/svg+xml",
 		"geist.woff2": "font/woff2", "geist-mono.woff2": "font/woff2", "outfit-agent.woff2": "font/woff2",
 	} {
 		want, err := staticFS.ReadFile("static/" + name)

@@ -154,7 +154,7 @@
     ["pair-dialog", "delete-dialog", "disconnect-dialog", "password-dialog", "add-dialog"].forEach(function (id) { if ($(id).open) $(id).close(); });
   }
   function agentName() {
-    return (account && account.server_name) || pairInfo.server_name || "This agent";
+    return (account && account.server_name) || pairInfo.server_name || $("pair-name").value.trim() || "This agent";
   }
 
   // Apps: one row per app, with what the review list says about it.
