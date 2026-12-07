@@ -78,6 +78,52 @@
     if (text !== undefined) e.textContent = text;
     return e;
   }
+  function eye(off) {
+    var s = document.createElementNS(SVG, "svg");
+    s.setAttribute("width", "18");
+    s.setAttribute("height", "18");
+    s.setAttribute("viewBox", "0 0 24 24");
+    s.setAttribute("fill", "none");
+    s.setAttribute("stroke", "currentColor");
+    s.setAttribute("stroke-width", "2");
+    s.setAttribute("aria-hidden", "true");
+    s.setAttribute("focusable", "false");
+    var p = document.createElementNS(SVG, "path");
+    p.setAttribute("d", "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z");
+    s.appendChild(p);
+    var c = document.createElementNS(SVG, "circle");
+    c.setAttribute("cx", "12");
+    c.setAttribute("cy", "12");
+    c.setAttribute("r", "3");
+    s.appendChild(c);
+    if (off) {
+      var l = document.createElementNS(SVG, "path");
+      l.setAttribute("d", "M3 3l18 18");
+      s.appendChild(l);
+    }
+    return s;
+  }
+  function revealable(input) {
+    var wrap = el("span", "pw-wrap");
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    var b = el("button", "pw-toggle");
+    b.type = "button";
+    function set(shown) {
+      input.type = shown ? "text" : "password";
+      b.setAttribute("aria-pressed", shown ? "true" : "false");
+      b.setAttribute("aria-label", shown ? "Hide password" : "Show password");
+      b.textContent = "";
+      b.appendChild(eye(shown));
+    }
+    set(false);
+    b.addEventListener("click", function () { set(input.type === "password"); input.focus(); });
+    wrap.appendChild(b);
+    var form = input.form;
+    if (form) form.addEventListener("submit", function () { set(false); });
+    var dlg = wrap.closest("dialog");
+    if (dlg) dlg.addEventListener("close", function () { set(false); });
+  }
   function icon(kind) {
     var s = document.createElementNS(SVG, "svg");
     s.setAttribute("width", "14");
@@ -523,6 +569,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
+    ["setup-password", "login-password", "password-current", "password-new", "password-confirm"].forEach(function (id) { revealable($(id)); });
     route(false);
     window.addEventListener("hashchange", function () { route(true); });
     $("setup").addEventListener("submit", function (e) {
