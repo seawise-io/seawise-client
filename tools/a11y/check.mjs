@@ -24,7 +24,7 @@ const axeVersion = JSON.parse(readFileSync(require.resolve("axe-core/package.jso
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const WIDTHS = [1280, 320];
 const PASSWORD = "correct horse battery";
-const EXPECTED_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; " +
+const EXPECTED_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; " +
   "form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
 const failures = [];
@@ -241,15 +241,15 @@ async function checkServed() {
 }
 
 // --- States --------------------------------------------------------------
-// The settings menu holds Lock, as in 1.x.
 async function lock() {
-  await focus("settings-open");
-  await press("Enter");
-  await waitFor(`!document.getElementById('settings-menu').hidden && document.activeElement === document.getElementById('password-open')`, "the settings menu");
   await focus("logout");
   await press("Enter");
 }
 const visible = (id) => `!document.getElementById(${JSON.stringify(id)}).hidden`;
+async function goTo(page) {
+  await evaluate(`location.hash = '#/${page}'`);
+  await waitFor(`${visible("page-" + page)} && document.activeElement === document.querySelector('#page-${page} h1')`, `the ${page} page`);
+}
 
 async function main() {
   await checkServed();
@@ -283,17 +283,23 @@ async function main() {
   await focus("setup-password");
   await type(PASSWORD);
   await press("Enter");
-  await waitFor(`${visible("dashboard")} && document.querySelectorAll('#review li').length > 0 && document.querySelectorAll('#access-rows tr').length > 0`, "the dashboard");
+  await waitFor(`${visible("dashboard")} && document.querySelectorAll('#apps li .app-note').length > 0 && document.querySelectorAll('#access-rows tr').length > 0`, "the dashboard");
   await focusKept("dashboard, after setup");
   await checkState("dashboard");
 
-  await focus("kill-switch");
+  await goTo("activity");
+  await checkState("activity");
+  await goTo("settings");
+  await checkState("settings");
+  await goTo("apps");
+
+  // Add app asks in a dialog and gives the focus back.
+  await focus("add-open");
   await press("Enter");
-  await waitFor(`document.getElementById('kill-switch').textContent === 'Restore tunnels'`, "the kill switch");
-  await checkState("dashboard, tunnels dropped");
-  await focus("kill-switch");
-  await press("Enter");
-  await waitFor(`document.getElementById('kill-switch').textContent === 'Drop all tunnels'`, "tunnels restored");
+  await waitFor(`document.getElementById('add-dialog').open && document.activeElement === document.getElementById('app-name')`, "the add app dialog");
+  await checkState("add app dialog");
+  await press("Escape");
+  await waitFor(`!document.getElementById('add-dialog').open && document.activeElement === document.getElementById('add-open')`, "the add app dialog to close");
 
   // Pair from the keyboard: the dialog takes the focus and gives it back.
   await focus("pair-open");
@@ -313,8 +319,20 @@ async function main() {
   await waitFor(`!document.getElementById('pair-dialog').open`, "the pairing dialog to close");
   await focusKept("dashboard, after closing the pairing dialog");
 
-  // Delete asks first; Escape keeps the app and the focus.
-  await evaluate(`document.querySelector('#apps li button[data-action="delete"]').focus()`);
+  // The row menu opens from the keyboard and holds Delete, which asks first; Escape keeps the app and the focus.
+  await evaluate(`document.querySelector('#apps li button[data-action="menu"]').focus()`);
+  await press("Enter");
+  await waitFor(`document.activeElement && document.activeElement.getAttribute('role') === 'menuitem'`, "the row menu");
+  await press("Escape");
+  await waitFor(`document.activeElement && document.activeElement.dataset.action === 'menu'`, "the focus back on the menu button");
+  await press("Enter");
+  await waitFor(`document.activeElement && document.activeElement.getAttribute('role') === 'menuitem'`, "the row menu");
+  // An outside click closes the menu, so the keyboard pass below starts with it closed.
+  await checkState("row menu");
+  await evaluate(`document.querySelector('#apps li button[data-action="menu"]').focus()`);
+  await press("Enter");
+  await waitFor(`document.activeElement && document.activeElement.getAttribute('role') === 'menuitem'`, "the row menu");
+  await evaluate(`document.activeElement.closest('.menu').querySelector('.danger').focus()`);
   await press("Enter");
   await waitFor(`document.getElementById('delete-dialog').open`, "the delete dialog");
   await checkState("delete dialog");
@@ -322,14 +340,9 @@ async function main() {
   await waitFor(`!document.getElementById('delete-dialog').open`, "the delete dialog to close");
   await focusKept("dashboard, after keeping an app");
 
-  // Settings: the menu, then the change password dialog, which checks the confirmation itself.
-  // The closed dialog hands the focus back in a later task.
+  // Settings: the change password dialog checks the confirmation itself.
   await new Promise((r) => setTimeout(r, 300));
-  await focus("settings-open");
-  await press("Enter");
-  await waitFor(`!document.getElementById('settings-menu').hidden`, "the settings menu");
-  // An outside click closes the menu and it covers the page below, so axe checks the menu itself.
-  await axe("settings menu", "document.getElementById('settings')");
+  await goTo("settings");
   await focus("password-open");
   await press("Enter");
   await waitFor(`document.getElementById('password-dialog').open`, "the change password dialog");
@@ -346,11 +359,12 @@ async function main() {
   await press("Escape");
   await waitFor(`!document.getElementById('password-dialog').open`, "the change password dialog to close");
   await focusKept("dashboard, after closing the change password dialog");
+  await goTo("apps");
 
-  // Act on an app from the keyboard; focus stays on the list.
-  await evaluate(`document.querySelector('#review li button').focus()`);
+  // Turn an app off from the keyboard; focus stays on its switch.
+  await evaluate(`document.querySelector('#apps li button[data-action="toggle"]').focus()`);
   await press("Enter");
-  await waitFor(`document.getElementById('message').textContent === 'Saved.'`, "the review action");
+  await waitFor(`document.getElementById('message').textContent.startsWith('Turned off')`, "the switch");
   await new Promise((r) => setTimeout(r, 300));
   await focusKept("dashboard, after an app action");
 
@@ -381,7 +395,7 @@ async function main() {
   await waitFor(visible("closed"), "the setup timed out notice");
   await checkState("setup timed out");
 
-  // Paired: disconnect asks first, then the server row offers Connect again.
+  // Paired: Pause all and Resume all, then disconnect asks first and the top bar offers Connect again.
   const pairedLoaded = once("Page.loadEventFired", session);
   await cdp("Page.navigate", { url: pairedUrl });
   await pairedLoaded;
@@ -392,6 +406,13 @@ async function main() {
   await press("Enter");
   await waitFor(`${visible("dashboard")} && ${visible("disconnect-open")}`, "the paired dashboard");
   await checkState("dashboard, paired");
+  await focus("kill-switch");
+  await press("Enter");
+  await waitFor(`document.getElementById('kill-switch').textContent === 'Resume all'`, "Pause all");
+  await checkState("dashboard, paused");
+  await focus("kill-switch");
+  await press("Enter");
+  await waitFor(`document.getElementById('kill-switch').textContent === 'Pause all'`, "Resume all");
   await focus("disconnect-open");
   await press("Enter");
   await waitFor(`document.getElementById('disconnect-dialog').open`, "the disconnect dialog");
@@ -404,7 +425,7 @@ async function main() {
   await waitFor(`document.getElementById('disconnect-dialog').open`, "the disconnect dialog");
   await focus("disconnect-confirm");
   await press("Enter");
-  await waitFor(`${visible("pair-open")} && document.getElementById('disconnect-open').hidden`, "the unpaired server row");
+  await waitFor(`${visible("pair-open")} && document.getElementById('disconnect-open').hidden`, "the unpaired top bar");
   await waitFor(`document.activeElement === document.getElementById('pair-open')`, "the focus on Connect");
   await checkState("dashboard, after disconnecting");
 

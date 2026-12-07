@@ -4,24 +4,46 @@
   var accessCursor = "";
   var killed = false;
   var view = "";
+  var page = "";
   var pairTimer = null;
   var pairState = "";
+  var pairInfo = {};
   var tunnel = null;
   var messageTimer = null;
   var pendingDelete = null;
   var account = null;
+  var version = "";
+  var apps = [];
+  var review = {};
+  var PAGES = ["apps", "activity", "settings"];
+  var SVG = "http://www.w3.org/2000/svg";
   function $(id) { return document.getElementById(id); }
+
   // show switches the view; after a change, focus moves to the new view's
-  // heading so keyboard and screen reader users are not left on a hidden
-  // element.
+  // heading so keyboard and screen reader users are not left on a hidden element.
   function show(id) {
-    ["setup", "closed", "login", "dashboard"].forEach(function (x) { $(x).hidden = x !== id; });
-    $("settings").hidden = id !== "dashboard";
-    if (id !== "dashboard") closeMenu(false);
-    $("status-badge").hidden = id !== "dashboard";
-    if (id !== "dashboard") closeDialogs();
-    if (view && view !== id) $(id).querySelector("h2").focus();
+    var signedIn = id === "dashboard";
+    ["setup", "closed", "login"].forEach(function (x) { $(x).hidden = x !== id; });
+    $("auth").hidden = signedIn;
+    $("dashboard").hidden = !signedIn;
+    if (!signedIn) { closeMenus(false); closeDialogs(); }
+    if (view && view !== id) heading(id).focus();
     view = id;
+  }
+  function heading(id) {
+    return id === "dashboard" ? $("page-" + (page || "apps")).querySelector("h1") : $(id).querySelector("h2");
+  }
+  function route(focus) {
+    var name = (location.hash || "").replace(/^#\/?/, "");
+    if (PAGES.indexOf(name) < 0) name = "apps";
+    var changed = page !== name;
+    page = name;
+    PAGES.forEach(function (p) {
+      $("page-" + p).hidden = p !== name;
+      if (p === name) $("nav-" + p).setAttribute("aria-current", "page"); else $("nav-" + p).removeAttribute("aria-current");
+    });
+    closeMenus(false);
+    if (focus && changed && view === "dashboard") heading("dashboard").focus();
   }
   function say(text, kind) {
     var m = $("message");
@@ -56,104 +78,141 @@
     if (text !== undefined) e.textContent = text;
     return e;
   }
-  function openMenu() {
-    $("settings-menu").hidden = false;
-    $("settings-open").setAttribute("aria-expanded", "true");
-    $("password-open").focus();
-  }
-  function closeMenu(refocus) {
-    if ($("settings-menu").hidden) return;
-    $("settings-menu").hidden = true;
-    $("settings-open").setAttribute("aria-expanded", "false");
-    if (refocus) $("settings-open").focus();
+  function icon(kind) {
+    var s = document.createElementNS(SVG, "svg");
+    s.setAttribute("width", "14");
+    s.setAttribute("height", "14");
+    s.setAttribute("viewBox", "0 0 24 24");
+    s.setAttribute("aria-hidden", "true");
+    s.setAttribute("focusable", "false");
+    if (kind === "play") {
+      s.setAttribute("fill", "currentColor");
+      var p = document.createElementNS(SVG, "polygon");
+      p.setAttribute("points", "6 4 20 12 6 20 6 4");
+      s.appendChild(p);
+    } else {
+      s.setAttribute("fill", "none");
+      s.setAttribute("stroke", "currentColor");
+      s.setAttribute("stroke-width", "2");
+      [6, 14].forEach(function (x) {
+        var r = document.createElementNS(SVG, "rect");
+        r.setAttribute("x", String(x)); r.setAttribute("y", "4"); r.setAttribute("width", "4"); r.setAttribute("height", "16");
+        s.appendChild(r);
+      });
+    }
+    return s;
   }
   function closeDialogs() {
-    ["pair-dialog", "delete-dialog", "disconnect-dialog", "password-dialog"].forEach(function (id) { if ($(id).open) $(id).close(); });
+    ["pair-dialog", "delete-dialog", "disconnect-dialog", "password-dialog", "add-dialog"].forEach(function (id) { if ($(id).open) $(id).close(); });
   }
-  function button(label, localID, action, name) {
-    var b = el("button", "service-enable", label);
-    b.type = "button";
-    b.setAttribute("aria-label", name ? label + " " + name : label);
-    b.dataset.localId = localID;
-    b.dataset.action = action;
-    b.addEventListener("click", function () {
-      call("POST", "/api/targets/review", { local_id: localID, action: action }).then(function (r) {
-        result(r, "Saved.", "Failed.");
-        refresh();
-      });
+  function agentName() {
+    return (account && account.server_name) || pairInfo.server_name || "This agent";
+  }
+
+  // Apps: one row per app, with what the review list says about it.
+  function act(localID, action, ok) {
+    return call("POST", "/api/targets/review", { local_id: localID, action: action }).then(function (r) {
+      result(r, ok || "Saved.", "Failed.");
+      loadApps();
     });
-    return b;
   }
-  // keepFocus puts the keyboard focus back on the same button after a list
-  // is rebuilt, or on the app's first button, or on the list heading.
-  function keepFocus(ul, keep, heading) {
+  // keepFocus puts the keyboard focus back on the same control after the
+  // list is rebuilt, or on the app's menu button, or on the page heading.
+  function keepFocus(ul, keep, fallback) {
     if (!keep) return;
-    var buttons = Array.prototype.slice.call(ul.querySelectorAll("button"));
-    var same = buttons.filter(function (b) { return b.dataset.localId === keep.id; });
+    var controls = Array.prototype.slice.call(ul.querySelectorAll("button"));
+    var same = controls.filter(function (b) { return b.dataset.localId === keep.id; });
     var exact = same.filter(function (b) { return b.dataset.action === keep.action; });
-    (exact[0] || same[0] || $(heading)).focus();
+    var menu = same.filter(function (b) { return b.dataset.action === "menu"; });
+    (exact[0] || menu[0] || same[0] || $(fallback)).focus();
   }
   function focused(ul) {
     var active = document.activeElement;
     return active && ul.contains(active) ? { id: active.dataset.localId, action: active.dataset.action } : null;
   }
-  function appItem(it, attention) {
-    var where = it.host + ":" + it.port;
-    var li = el("li", "service-item" + (attention ? " attention" : ""));
-    var icon = appIcon(it);
-    var info = el("div", "service-info");
-    info.appendChild(el("p", "service-name", it.name || "App at " + where));
-    info.appendChild(el("p", "service-details", where));
-    li.appendChild(icon);
-    li.appendChild(info);
-    return { li: li, info: info, name: it.name || "App at " + where };
+  var REASONS = {
+    "this machine": "this computer itself", "public address": "a public address",
+    "mail port": "a mail port", "network gateway": "your network gateway"
+  };
+  function joinPlain(list) {
+    if (list.length < 2) return list.join("");
+    return list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
   }
-  // appIcon is the app's first letter, as in 1.x.
-  function appIcon(it) {
-    var icon = el("span", "service-icon", (it.name || "?").charAt(0).toUpperCase());
-    icon.setAttribute("aria-hidden", "true");
-    return icon;
+  function reasonText(reasons) {
+    return "Points at " + joinPlain(reasons.map(function (r) { return REASONS[r] || "the " + r; })) + ".";
   }
-  function renderReview(items) {
-    var ul = $("review");
-    var keep = focused(ul);
-    ul.textContent = "";
-    items = items || [];
-    $("review-empty").hidden = items.length > 0;
-    items.forEach(function (it) {
-      var notes = [];
-      if (it.removed_from_account) notes.push("Removed from your Seawise.io account; re-enable to publish it again");
-      else if (it.disabled) notes.push("Turned off");
-      if (it.refused) notes.push("Connections refused: " + it.refused);
-      else if (it.reasons && it.reasons.length) notes.push("Reaches " + it.reasons.join(", "));
-      if (it.server_disable_requested_at) notes.push("Seawise.io asks to turn this app off; it keeps running until you accept");
-      var row = appItem(it, true);
-      row.info.appendChild(el("p", "service-notes", notes.join(". ") + "."));
-      var actions = el("div", "service-actions");
-      if (it.server_disable_requested_at) {
-        actions.appendChild(button("Turn off as asked", it.local_id, "accept_server_disable", row.name));
-        actions.appendChild(button("Keep running", it.local_id, "dismiss_server_disable", row.name));
-      }
-      actions.appendChild(it.disabled ? button(it.removed_from_account ? "Re-enable" : "Turn on", it.local_id, "enable", row.name) : button("Turn off", it.local_id, "disable", row.name));
-      row.li.appendChild(actions);
-      ul.appendChild(row.li);
+  function appStatus(a) {
+    if (a.status === "disabled") return ["pill-off", "Disabled"];
+    if (killed) return ["pill-warn pill-paused", "Paused"];
+    if (pairState !== "paired" || (tunnel && (tunnel.hold_text || !tunnel.up))) return ["pill-muted", "Offline"];
+    if (!a.subdomain) return ["pill-muted", "Syncing"];
+    return ["pill-ok", "Online"];
+  }
+  function closeMenus(refocus) {
+    Array.prototype.forEach.call(document.querySelectorAll(".menu"), function (m) {
+      if (m.hidden) return;
+      m.hidden = true;
+      var b = m.parentNode.querySelector("[data-action='menu']");
+      b.setAttribute("aria-expanded", "false");
+      if (refocus) b.focus();
     });
-    keepFocus(ul, keep, "review-heading");
   }
-  function deleteButton(app, name) {
-    var b = el("button", "service-delete", "×");
+  function rowMenu(a, name) {
+    var wrap = el("div", "menu-wrap");
+    var b = el("button", "icon-btn", "⋮");
     b.type = "button";
-    b.setAttribute("aria-label", "Delete " + name);
-    b.dataset.localId = app.local_id;
-    b.dataset.action = "delete";
-    b.addEventListener("click", function () {
-      pendingDelete = { id: app.local_id, name: name, from: b };
-      $("delete-title").textContent = "Delete “" + name + "”?";
-      $("delete-message").textContent = "This will stop exposing this app through Seawise.io.";
-      $("delete-dialog").showModal();
-      $("delete-cancel").focus();
+    b.setAttribute("aria-label", "More for " + name);
+    b.setAttribute("aria-haspopup", "menu");
+    b.setAttribute("aria-expanded", "false");
+    b.dataset.localId = a.local_id;
+    b.dataset.action = "menu";
+    var menu = el("ul", "menu");
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", name);
+    menu.hidden = true;
+    function item(label, cls, fn) {
+      var li = el("li");
+      li.setAttribute("role", "none");
+      var mi = el("button", "menu-item" + (cls ? " " + cls : ""), label);
+      mi.type = "button";
+      mi.setAttribute("role", "menuitem");
+      mi.tabIndex = -1;
+      mi.addEventListener("click", function () { menu.hidden = true; b.setAttribute("aria-expanded", "false"); fn(); });
+      li.appendChild(mi);
+      menu.appendChild(li);
+    }
+    if (a.status === "disabled") item(a.removed_from_account ? "Re-enable" : "Turn on", "", function () { b.focus(); act(a.local_id, "enable"); });
+    else item("Turn off", "", function () { b.focus(); act(a.local_id, "disable"); });
+    item("Delete", "danger", function () { askDelete(a, name, b); });
+    b.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var open = menu.hidden;
+      closeMenus(false);
+      if (!open) return;
+      menu.hidden = false;
+      b.setAttribute("aria-expanded", "true");
+      menu.querySelector("button").focus();
     });
-    return b;
+    menu.addEventListener("keydown", function (e) {
+      var items = Array.prototype.slice.call(menu.querySelectorAll("button"));
+      var i = items.indexOf(document.activeElement);
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenus(true); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+      else if (e.key === "Home") { e.preventDefault(); items[0].focus(); }
+      else if (e.key === "End") { e.preventDefault(); items[items.length - 1].focus(); }
+      else if (e.key === "Tab") closeMenus(false);
+    });
+    wrap.appendChild(b);
+    wrap.appendChild(menu);
+    return wrap;
+  }
+  function askDelete(a, name, from) {
+    pendingDelete = { id: a.local_id, name: name, from: from };
+    $("delete-title").textContent = "Delete “" + name + "”?";
+    $("delete-message").textContent = "This will stop exposing this app through Seawise.io.";
+    $("delete-dialog").showModal();
+    $("delete-cancel").focus();
   }
   function confirmDelete() {
     var d = pendingDelete;
@@ -163,128 +222,220 @@
     d.from.focus();
     call("POST", "/api/apps/delete", { local_id: d.id }).then(function (r) {
       result(r, "Removed " + d.name + ".", "Failed to delete app.");
-      refresh();
+      loadApps();
     });
   }
-  function renderApps(apps) {
+  function renderApps() {
     var ul = $("apps");
     var keep = focused(ul);
-    apps = apps || [];
     ul.textContent = "";
-    $("apps-count").textContent = apps.length + " app" + (apps.length !== 1 ? "s" : "");
+    var on = apps.filter(function (a) { return a.status !== "disabled"; }).length;
+    $("nav-apps-count").textContent = apps.length ? String(apps.length) : "";
+    var sub = "";
+    if (apps.length) sub = killed ? "all paused" : pairState !== "paired" ? "not reachable until connected" : on + " of " + apps.length + " enabled";
+    $("apps-count").textContent = sub;
     $("apps-empty").hidden = apps.length > 0;
-    apps.forEach(function (a) {
-      var row = appItem(a, false);
-      var badge;
-      if (a.removed_from_account) badge = el("span", "service-subdomain service-badge-local", "Removed from account");
-      else if (a.status === "disabled") badge = el("span", "service-subdomain service-badge-local", "Turned off");
-      else if (a.subdomain) badge = el("span", "service-subdomain", a.subdomain);
-      else badge = el("span", "service-subdomain service-badge-local", "Syncing…");
-      row.li.appendChild(badge);
-      if (a.removed_from_account) row.li.appendChild(button("Re-enable", a.local_id, "enable", row.name));
-      else if (a.status === "disabled") row.li.appendChild(button("Turn on", a.local_id, "enable", row.name));
-      row.li.appendChild(deleteButton(a, row.name));
-      ul.appendChild(row.li);
+    apps.forEach(function (a, i) {
+      var where = a.host + ":" + a.port;
+      var name = a.name || "App at " + where;
+      var rv = review[a.local_id] || {};
+      var off = a.status === "disabled";
+      var li = el("li", "app-row" + (off ? " is-off" : ""));
+      var ic = el("span", "app-icon " + (off ? "tone-off" : "tone-" + (i % 4)), (a.name || "?").charAt(0).toUpperCase());
+      ic.setAttribute("aria-hidden", "true");
+      li.appendChild(ic);
+      var main = el("div", "app-main");
+      main.appendChild(el("span", "app-name", name));
+      main.appendChild(el("span", "app-addr", where));
+      var note = rv.refused ? "Connections refused: " + rv.refused : rv.reasons && rv.reasons.length && !off ? reasonText(rv.reasons) : "";
+      if (note) {
+        main.appendChild(el("span", "app-note" + (rv.refused ? " bad" : ""), note));
+        li.className += " is-warn";
+      }
+      li.appendChild(main);
+      var st = appStatus(a);
+      var pill = el("span", "pill " + st[0]);
+      var dot = el("span", "pill-dot");
+      dot.setAttribute("aria-hidden", "true");
+      pill.appendChild(dot);
+      pill.appendChild(document.createTextNode(st[1]));
+      li.appendChild(pill);
+      var swWrap = el("span", "app-switch");
+      var sw = el("button", "switch");
+      sw.type = "button";
+      sw.setAttribute("role", "switch");
+      sw.setAttribute("aria-checked", off ? "false" : "true");
+      sw.setAttribute("aria-label", "Enable " + name);
+      sw.dataset.localId = a.local_id;
+      sw.dataset.action = "toggle";
+      sw.addEventListener("click", function () {
+        if (sw.dataset.busy) return;
+        sw.dataset.busy = "1";
+        act(a.local_id, off ? "enable" : "disable", off ? "Turned on " + name + "." : "Turned off " + name + ".");
+      });
+      swWrap.appendChild(sw);
+      li.appendChild(swWrap);
+      var end = el("div", "app-end");
+      end.appendChild(rowMenu(a, name));
+      li.appendChild(end);
+      ul.appendChild(li);
     });
     keepFocus(ul, keep, "apps-heading");
   }
-  function findHolds(s) {
-    if (!s || typeof s !== "object") return [];
-    if (s.agent && Array.isArray(s.agent.Holds)) return s.agent.Holds;
-    return findHolds(s.status);
+  function loadApps() {
+    return Promise.all([call("GET", "/api/apps"), call("GET", "/api/targets/review")]).then(function (rs) {
+      if (rs[0].ok) apps = rs[0].body.apps || [];
+      review = {};
+      if (rs[1].ok) (rs[1].body.items || []).forEach(function (it) { review[it.local_id] = it; });
+      renderApps();
+    });
   }
-  function findTunnel(s) {
+
+  function find(s, key, test) {
     if (!s || typeof s !== "object") return null;
-    if (s.agent && s.agent.Tunnel && typeof s.agent.Tunnel === "object") return s.agent.Tunnel;
-    return findTunnel(s.status);
+    var v = key(s);
+    if (test(v)) return v;
+    return find(s.status, key, test);
   }
-  function findUpdates(s) {
-    if (!s || typeof s !== "object") return null;
-    if (s.updates && typeof s.updates === "object") return s.updates;
-    return findUpdates(s.status);
+  function renderStatus(status) {
+    var holds = find(status, function (s) { return s.agent && s.agent.Holds; }, Array.isArray) || [];
+    killed = holds.indexOf("kill_switch") >= 0;
+    tunnel = find(status, function (s) { return s.agent && s.agent.Tunnel; }, function (v) { return v && typeof v === "object"; });
+    var b = status && typeof status === "object" ? (status.version ? status : status.status || {}) : {};
+    account = b.account && typeof b.account === "object" ? b.account : null;
+    version = typeof b.version === "string" ? b.version : "";
+    var label = version ? "Seawise.io agent " + (/^\d/.test(version) ? "v" : "") + version : "";
+    $("version-footer").textContent = label;
+    $("auth-version").textContent = label || "Seawise.io agent";
+    $("agent-id").textContent = account && account.server_id ? account.server_id : "";
+    $("agent-id-row").hidden = !(account && account.server_id);
+    renderUpdate(status, label);
+    renderClock(status);
+    var ks = $("kill-switch");
+    ks.textContent = "";
+    ks.appendChild(icon(killed ? "play" : "pause"));
+    ks.appendChild(document.createTextNode(killed ? "Resume all" : "Pause all"));
+    ks.className = "btn" + (killed ? " btn-primary" : "");
+    $("paused-note").hidden = !killed;
+    renderTop();
+    renderKill();
+    renderApps();
   }
-  function renderUpdate(status) {
-    var u = findUpdates(status) || {};
+  function renderUpdate(status, label) {
+    var u = find(status, function (s) { return s.updates; }, function (v) { return v && typeof v === "object"; }) || {};
     var text = "";
+    var line = label ? label + "." : "";
     if (u.available && u.available.version) {
       text = "Version " + u.available.version + " is available on the " + u.channel + " channel. " +
         "To update, pull " + u.available.ref + " (the signed image digest) and recreate the container. " +
-        "This client does not update itself.";
+        "This agent does not update itself.";
+      line += " Version " + u.available.version + " is available.";
     } else if (u.state === "expired") {
-      text = "Update information could not be verified because it has expired. Tunnels are not affected.";
+      text = "Update information could not be verified because it has expired. Your apps are not affected.";
+    } else if (u.state === "ok") {
+      line += " Up to date.";
     }
     $("update").textContent = text;
     $("update").hidden = !text;
-  }
-  function findClock(s) {
-    if (!s || typeof s !== "object") return null;
-    if (s.clock && typeof s.clock === "object") return s.clock;
-    return findClock(s.status);
+    $("settings-version").textContent = line.trim();
   }
   function renderClock(status) {
-    var c = findClock(status) || {};
-    var text = c.state === "wrong" ? (c.text || "The clock on this machine is wrong.") : "";
+    var c = find(status, function (s) { return s.clock; }, function (v) { return v && typeof v === "object"; }) || {};
+    var text = c.state === "wrong" ? (c.text || "The clock on this computer is wrong.") : "";
     $("clock").textContent = text;
     $("clock").hidden = !text;
   }
-  function renderAccount(status) {
-    var b = status && typeof status === "object" ? (status.version ? status : status.status || {}) : {};
-    account = b.account && typeof b.account === "object" ? b.account : null;
-    $("version-footer").textContent = typeof b.version === "string" ? b.version : "";
-    $("server-id-footer").textContent = account && account.server_id ? account.server_id : "";
-    if (pairState === "paired") $("pair-state").textContent = pairedMeta();
+
+  // renderTop sums up pairing and connection state in the top bar.
+  function renderKill() {
+    $("kill-switch").hidden = !killed && pairState !== "paired";
   }
-  // pairedMeta is the line under the server name once paired: the account email as in 1.x.
-  function pairedMeta() {
-    return account && account.user_email ? account.user_email : "Connected to Seawise.io.";
-  }
-  function renderTunnels(status) {
-    killed = findHolds(status).indexOf("kill_switch") >= 0;
-    tunnel = findTunnel(status);
-    var text = "Tunnels run for the apps listed below.";
-    if (killed) text = "All tunnels are dropped on this machine. Nothing is shared until you restore them.";
-    else if (tunnel && tunnel.hold_text) text = "The tunnel is on hold: " + tunnel.hold_text + ". Nothing on this machine was changed.";
-    else if (tunnel && !tunnel.up) text = "The tunnel is reconnecting.";
-    $("tunnels").textContent = text;
-    var ks = $("kill-switch");
-    ks.textContent = killed ? "Restore tunnels" : "Drop all tunnels";
-    ks.className = "btn btn-small " + (killed ? "btn-primary" : "btn-danger");
-    renderBadge();
-  }
-  // renderBadge sums up pairing and tunnel state in the header.
-  function renderBadge() {
-    var kind = "offline";
+  function renderTop() {
+    var kind = "pill-warn";
     var text = "Not connected";
+    var meta = $("pair-state");
+    var s = pairInfo;
+    meta.textContent = "";
     if (pairState === "paired") {
-      if (killed) text = "Tunnels dropped";
-      else if (tunnel && (tunnel.hold_text || !tunnel.up)) { kind = "pending"; text = tunnel.hold_text ? "On hold" : "Reconnecting"; }
-      else { kind = "online"; text = "Connected"; }
-    } else if (pairState === "pending") { kind = "pending"; text = "Waiting for approval"; }
-    else if (pairState === "reconnect") text = "Needs reconnecting";
-    $("status-badge").className = "status-badge " + kind;
+      if (killed) { kind = "pill-warn pill-paused"; text = "Paused"; }
+      else if (tunnel && tunnel.hold_text) { text = "On hold"; }
+      else if (tunnel && !tunnel.up) { kind = "pill-warn pill-busy"; text = "Reconnecting"; }
+      else { kind = "pill-ok"; text = "Online"; }
+      if (!killed && tunnel && tunnel.hold_text) meta.textContent = "On hold: " + tunnel.hold_text + ". Nothing on this computer was changed.";
+      else if (account && account.user_email) {
+        meta.appendChild(document.createTextNode("connected to "));
+        meta.appendChild(el("strong", "", account.user_email));
+      } else meta.textContent = "Connected to Seawise.io.";
+    } else if (pairState === "pending") {
+      kind = "pill-warn pill-busy"; text = "Waiting for approval";
+      meta.textContent = "Approve the code on Seawise.io to finish connecting." + (s.error ? " " + s.error : "");
+    } else if (pairState === "reconnect") {
+      text = "Needs reconnecting";
+      meta.textContent = "Connect again, then choose to reconnect this agent when you approve the code on Seawise.io.";
+    } else if (s.error) {
+      meta.textContent = s.error;
+    } else {
+      meta.textContent = "Your apps can't be opened from Seawise.io until you connect.";
+    }
+    $("status-badge").className = "pill " + kind;
     $("status-text").textContent = text;
+    $("topbar").className = "topbar" + (pairState === "paired" ? "" : " warn");
+    $("agent-name").textContent = agentName();
+    $("settings-name").textContent = agentName();
+    $("disconnect-title").textContent = "Disconnect " + ((account && account.server_name) || pairInfo.server_name || "this agent") + "?";
   }
-  function cell(tr, text) {
-    var td = document.createElement("td");
-    td.textContent = text;
+
+  function fmtBytes(n) {
+    n = Number(n) || 0;
+    var units = ["B", "KB", "MB", "GB", "TB"];
+    var i = 0;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    return (i === 0 || n >= 10 ? Math.round(n) : Math.round(n * 10) / 10) + " " + units[i];
+  }
+  function fmtDuration(ms) {
+    ms = Number(ms) || 0;
+    if (ms < 1000) return ms + " ms";
+    var s = Math.round(ms / 1000);
+    if (s < 60) return s + "s";
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + "m " + String(s % 60).padStart(2, "0") + "s";
+    return Math.floor(m / 60) + "h " + String(m % 60).padStart(2, "0") + "m";
+  }
+  function fmtTime(t) {
+    var d = new Date(t);
+    if (isNaN(d.getTime())) return String(t || "");
+    var time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+    if (d.toDateString() === new Date().toDateString()) return time;
+    return d.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + time;
+  }
+  var RESULTS = {
+    ok: ["result-ok", "OK"], refused: ["result-bad", "Refused"], denied: ["result-bad", "Denied"],
+    unreachable: ["result-warn", "No reply"], busy: ["result-warn", "Busy"], malformed: ["result-bad", "Malformed"]
+  };
+  function cell(tr, text, className) {
+    var td = el("td", className, text);
     tr.appendChild(td);
+    return td;
   }
   function loadAccess(cursor) {
     var q = "?limit=50" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
     call("GET", "/api/access-log" + q).then(function (r) {
       var tbody = $("access-rows");
       tbody.textContent = "";
-      if (!r.ok) { say(r.body.error || "Could not load the access log.", "error"); return; }
-      (r.body.entries || []).forEach(function (e) {
+      if (!r.ok) { say(r.body.error || "Could not load the activity.", "error"); return; }
+      var entries = r.body.entries || [];
+      $("access-empty").hidden = entries.length > 0 || !!cursor;
+      entries.forEach(function (e) {
         var tr = document.createElement("tr");
-        cell(tr, e.time);
-        cell(tr, e.name ? e.name + " (" + e.app + ")" : e.app);
-        cell(tr, e.peer);
-        cell(tr, e.target);
-        cell(tr, String(e.bytes_in));
-        cell(tr, String(e.bytes_out));
-        cell(tr, e.duration_ms + " ms");
-        cell(tr, e.result);
+        cell(tr, fmtTime(e.time), "t-time");
+        var app = cell(tr, e.name || e.app, "t-app");
+        if (e.target) app.appendChild(el("span", "t-target", e.target));
+        cell(tr, e.peer, "t-mono");
+        cell(tr, fmtBytes(e.bytes_out));
+        cell(tr, fmtBytes(e.bytes_in));
+        cell(tr, fmtDuration(e.duration_ms));
+        var res = RESULTS[e.result] || ["result-warn", e.result];
+        cell(tr, "").appendChild(el("span", "result " + res[0], res[1]));
         tbody.appendChild(tr);
       });
       accessCursor = r.body.next || "";
@@ -293,26 +444,17 @@
       older.disabled = !accessCursor;
     });
   }
+
   function renderPair(s) {
     s = s || {};
     var paired = s.state === "paired";
     var pending = s.state === "pending";
     var reconnect = s.state === "reconnect";
-    var name = s.server_name || "";
-    var heading = paired ? (name || "Connected") : pending ? "Pairing in progress" : reconnect ? (name || "Not connected") : "Not connected";
-    var text;
-    if (paired) text = pairedMeta();
-    else if (reconnect) text = "This server needs to be connected again. Pair it, then choose Reconnect an existing server when you approve the code on Seawise.io.";
-    else if (pending) text = "Waiting for approval on Seawise.io." + (s.error ? " " + s.error : "");
-    else if (s.error) text = s.error;
-    else text = "This client is not paired. Pair it to share its apps through Seawise.io.";
-    $("pair-heading").textContent = heading;
-    $("pair-state").textContent = text;
-    $("server-icon").className = "card-icon " + (paired ? "green" : "orange");
     var open = $("pair-open");
     open.hidden = paired;
-    open.textContent = pending ? "Show code" : reconnect ? "Reconnect" : "Connect";
+    open.textContent = pending ? "Show code" : reconnect ? "Reconnect" : "Connect to account";
     $("disconnect-open").hidden = !(paired || reconnect);
+    $("pair-dialog-title").textContent = pending ? "Approve on Seawise.io" : "Connect to your Seawise.io account";
     $("pair-form").hidden = paired || pending;
     $("pair-error").textContent = !paired && !pending && s.error ? s.error : "";
     $("pair-pending").hidden = !pending;
@@ -322,16 +464,20 @@
       var url = typeof s.approve_url === "string" && /^https?:\/\//.test(s.approve_url) ? s.approve_url : "";
       link.hidden = !url;
       link.href = url || "#";
-      $("pair-key").textContent = s.key_fingerprint ? "Device key (for support): " + s.key_fingerprint : "";
+      $("pair-key").textContent = s.key_fingerprint ? "Device key, for support: " + s.key_fingerprint : "";
     }
+    if (!pending && !paired && s.server_name && !$("pair-name").value) $("pair-name").value = s.server_name;
     if (pending && !pairTimer) pairTimer = setInterval(loadPair, 3000);
     if (!pending && pairTimer) { clearInterval(pairTimer); pairTimer = null; }
     var was = pairState;
     pairState = s.state || "";
-    renderBadge();
+    pairInfo = s;
+    renderTop();
+    renderKill();
+    renderApps();
     if (was === "pending" && !pending && $("pair-dialog").open) {
       $("pair-dialog").close();
-      open.hidden ? $("pair-heading").focus() : open.focus();
+      open.hidden ? heading("dashboard").focus() : open.focus();
     }
     if (was === "pending" && paired) { say("Connected to Seawise.io."); refresh(); }
   }
@@ -341,6 +487,12 @@
       else renderPair({ state: "unavailable", error: r.body.error || "Pairing status is unavailable." });
     });
   }
+  function loadStatus() {
+    return call("GET", "/api/status").then(function (r) {
+      $("status").textContent = JSON.stringify(r.body, null, 2);
+      renderStatus(r.body);
+    });
+  }
   function refresh() {
     call("GET", "/api/auth/status").then(function (r) {
       var s = r.body || {};
@@ -348,20 +500,16 @@
       if (s.setup_required) { show(s.setup_timed_out ? "closed" : "setup"); return; }
       if (!s.authenticated) { show("login"); return; }
       show("dashboard");
-      call("GET", "/api/status").then(function (r) {
-        $("status").textContent = JSON.stringify(r.body, null, 2);
-        renderAccount(r.body);
-        renderTunnels(r.body);
-        renderUpdate(r.body);
-        renderClock(r.body);
-      });
+      loadStatus();
       loadPair();
-      call("GET", "/api/apps").then(function (r) { if (r.ok) renderApps(r.body.apps); });
-      call("GET", "/api/targets/review").then(function (r) { renderReview(r.body.items); });
+      loadApps();
       loadAccess("");
     });
   }
+
   document.addEventListener("DOMContentLoaded", function () {
+    route(false);
+    window.addEventListener("hashchange", function () { route(true); });
     $("setup").addEventListener("submit", function (e) {
       e.preventDefault();
       // The server limit is in bytes; accented letters and symbols take 2 to 4.
@@ -376,26 +524,36 @@
       e.preventDefault();
       call("POST", "/api/auth/login", { password: $("login-password").value }).then(function (r) {
         if (r.ok) say(""); else say(r.body.error || "Sign-in failed.", "error");
+        $("login-password").value = "";
         refresh();
       });
     });
+
+    $("add-open").addEventListener("click", function () {
+      $("add-app").reset();
+      $("add-error").textContent = "";
+      $("add-dialog").showModal();
+      $("app-name").focus();
+    });
+    $("add-cancel").addEventListener("click", function () { $("add-dialog").close(); });
+    $("add-dialog").addEventListener("close", function () { if (view === "dashboard") $("add-open").focus(); });
     $("add-app").addEventListener("submit", function (e) {
       e.preventDefault();
       var name = $("app-name").value.trim();
       var host = $("app-host").value.trim();
       var port = parseInt($("app-port").value, 10);
-      if (!name) { say("Please enter an app name.", "error"); return; }
-      if (!host) { say("Please enter a host (IP, hostname, or container name).", "error"); return; }
-      if (!port || port < 1 || port > 65535) { say("Please enter a valid port (1-65535).", "error"); return; }
+      var err = $("add-error");
+      if (!name) { err.textContent = "Please enter an app name."; return; }
+      if (!host) { err.textContent = "Please enter an address: a container name, host name or IP."; return; }
+      if (!port || port < 1 || port > 65535) { err.textContent = "Please enter a port from 1 to 65535."; return; }
       call("POST", "/api/apps/add", { name: name, host: host, port: port }).then(function (r) {
-        if (!r.ok) { say(r.body.error || "Failed to add app.", "error"); return; }
-        $("app-name").value = "";
-        $("app-host").value = "";
-        $("app-port").value = "";
+        if (!r.ok) { err.textContent = r.body.error || "Failed to add app."; return; }
+        $("add-dialog").close();
         say("App added: " + name + ".");
-        refresh();
+        loadApps();
       });
     });
+
     $("pair-open").addEventListener("click", function () {
       $("pair-dialog").showModal();
       (pairState === "pending" ? $("pair-code") : $("pair-name")).focus();
@@ -408,17 +566,18 @@
       e.preventDefault();
       say("");
       call("POST", "/api/pair/start", { server_name: $("pair-name").value }).then(function (r) {
-        if (!r.ok) { $("pair-error").textContent = r.body.error || "Could not start pairing."; return; }
+        if (!r.ok) { $("pair-error").textContent = r.body.error || "Could not start connecting."; return; }
         renderPair(r.body);
         $("pair-code").focus();
       });
     });
     $("pair-cancel").addEventListener("click", function () {
       call("POST", "/api/pair/cancel").then(function (r) {
-        if (r.ok) renderPair(r.body); else $("pair-error").textContent = r.body.error || "Could not cancel pairing.";
+        if (r.ok) renderPair(r.body); else $("pair-error").textContent = r.body.error || "Could not cancel.";
         $("pair-name").focus();
       });
     });
+
     $("disconnect-open").addEventListener("click", function () {
       $("disconnect-dialog").showModal();
       $("disconnect-cancel").focus();
@@ -434,39 +593,31 @@
         $("disconnect-dialog").close();
         if (!r.ok) say(r.body.error || "Failed to disconnect.", "error");
         else if (r.body.told) say("Disconnected from Seawise.io.");
-        else say("Disconnected on this machine, but Seawise.io could not be reached. Remove this server on Seawise.io.", "warning");
+        else say("Disconnected on this computer, but Seawise.io could not be reached. Remove this agent on Seawise.io.", "warning");
         refresh();
-        loadPair().then(function () { $("pair-open").hidden ? $("pair-heading").focus() : $("pair-open").focus(); });
+        loadPair().then(function () { $("pair-open").hidden ? heading("dashboard").focus() : $("pair-open").focus(); });
       });
     });
+
     $("delete-cancel").addEventListener("click", function () { $("delete-dialog").close(); });
     $("delete-confirm").addEventListener("click", confirmDelete);
     $("delete-dialog").addEventListener("close", function () {
       if (pendingDelete) { pendingDelete.from.focus(); pendingDelete = null; }
     });
+
     $("kill-switch").addEventListener("click", function () {
       call("POST", "/api/kill-switch", { on: !killed }).then(function (r) {
-        if (r.ok) say(r.body.on ? "All tunnels dropped." : "Tunnels restored."); else say(r.body.error || "Failed.", "error");
-        refresh();
+        if (r.ok) say(r.body.on ? "All apps paused." : "All apps resumed."); else say(r.body.error || "Failed.", "error");
+        loadStatus();
       });
     });
     $("access-newest").addEventListener("click", function () { loadAccess(""); });
     $("access-older").addEventListener("click", function () { if (accessCursor) loadAccess(accessCursor); });
-    $("settings-open").addEventListener("click", function (e) {
-      e.stopPropagation();
-      if ($("settings-menu").hidden) openMenu(); else closeMenu(true);
-    });
-    $("settings-menu").addEventListener("keydown", function (e) {
-      if (e.key === "Escape") { e.preventDefault(); closeMenu(true); }
-    });
     document.addEventListener("click", function (e) {
-      if (!$("settings").contains(e.target)) closeMenu(false);
+      if (!(e.target.closest && e.target.closest(".menu-wrap"))) closeMenus(false);
     });
-    $("settings").addEventListener("focusout", function (e) {
-      if (e.relatedTarget && !$("settings").contains(e.relatedTarget)) closeMenu(false);
-    });
+
     $("password-open").addEventListener("click", function () {
-      closeMenu(false);
       $("password-form").reset();
       $("password-error").textContent = "";
       $("password-dialog").showModal();
@@ -474,7 +625,7 @@
     });
     $("password-cancel").addEventListener("click", function () { $("password-dialog").close(); });
     $("password-dialog").addEventListener("close", function () {
-      if (view === "dashboard") $("settings-open").focus();
+      if (view === "dashboard") $("password-open").focus();
     });
     $("password-form").addEventListener("submit", function (e) {
       e.preventDefault();
@@ -490,7 +641,6 @@
       });
     });
     $("logout").addEventListener("click", function () {
-      closeMenu(false);
       call("POST", "/api/auth/logout").then(function () { csrf = ""; refresh(); });
     });
     refresh();

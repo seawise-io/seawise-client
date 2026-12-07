@@ -1,7 +1,7 @@
 // Command fixture serves the agent's admin UI on loopback with sample
 // data in every state the UI can show, for the accessibility check.
 // A second UI, on its own port, shows the state after the first-run
-// window closed without a password; a third is paired and can disconnect. It is a test tool and is not part of
+// window closed without a password; a third is paired, can pause all and can disconnect. It is a test tool and is not part of
 // any release image.
 package main
 
@@ -203,9 +203,21 @@ func pairedUI(ctx context.Context, log *slog.Logger, dir string, now time.Time) 
 		return fail(err)
 	}
 	p := newFakePairing(pair.StatePaired)
+	var mu sync.Mutex
+	killed := false
 	srv, err := adminui.New(adminui.Config{
 		Store: st, Auth: auth, Logger: log, TLS: true, Pairing: p,
-		Status: func(context.Context) any { return status(now, false) },
+		Status: func(context.Context) any {
+			mu.Lock()
+			defer mu.Unlock()
+			return status(now, killed)
+		},
+		KillSwitch: func(_ context.Context, on bool) error {
+			mu.Lock()
+			defer mu.Unlock()
+			killed = on
+			return nil
+		},
 		Disconnect: func(context.Context) (adminui.Disconnected, error) {
 			p.mu.Lock()
 			defer p.mu.Unlock()
@@ -258,7 +270,9 @@ func status(now time.Time, killed bool) any {
 	}
 	checked := now.Add(-time.Hour)
 	return map[string]any{
-		"agent": map[string]any{"Running": !killed, "Holds": holds, "Restarts": 0, "Proxied": false},
+		"version": "2.0.0",
+		"account": map[string]string{"server_id": "11111111-2222-4333-8444-555555555555", "server_name": "Home server", "user_email": "owner@example.com"},
+		"agent":   map[string]any{"Running": !killed, "Holds": holds, "Restarts": 0, "Proxied": false},
 		"control_plane": map[string]any{
 			"last_heartbeat": now.Add(-20 * time.Second).UTC().Format(time.RFC3339), "state": "connected",
 		},

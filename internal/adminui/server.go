@@ -26,7 +26,7 @@ const (
 	maxHeaderBytes = 16 << 10
 )
 
-const csp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; " +
+const csp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; " +
 	"form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 //go:embed static/*
@@ -378,10 +378,10 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 		s.serveFile(w, "app.js", "text/javascript; charset=utf-8")
 	case "app.css":
 		s.serveFile(w, "app.css", "text/css; charset=utf-8")
-	case "seawise-logo.png":
-		s.serveFile(w, "seawise-logo.png", "image/png")
-	case "seawise-icon.png":
-		s.serveFile(w, "seawise-icon.png", "image/png")
+	case "seawise-logo.svg", "seawise-icon.svg":
+		s.serveFile(w, r.PathValue("file"), "image/svg+xml")
+	case "geist.woff2", "geist-mono.woff2", "outfit-agent.woff2":
+		s.serveFile(w, r.PathValue("file"), "font/woff2")
 	default:
 		http.NotFound(w, r)
 	}

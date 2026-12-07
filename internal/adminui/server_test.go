@@ -379,7 +379,8 @@ func TestStaticServesOnlyEmbeddedAssets(t *testing.T) {
 	s := newServer(t, newStore(t, nil), &testClock{now: t0})
 	for name, ct := range map[string]string{
 		"app.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8",
-		"seawise-logo.png": "image/png", "seawise-icon.png": "image/png",
+		"seawise-logo.svg": "image/svg+xml", "seawise-icon.svg": "image/svg+xml",
+		"geist.woff2": "font/woff2", "geist-mono.woff2": "font/woff2", "outfit-agent.woff2": "font/woff2",
 	} {
 		want, err := staticFS.ReadFile("static/" + name)
 		if err != nil {
@@ -391,7 +392,7 @@ func TestStaticServesOnlyEmbeddedAssets(t *testing.T) {
 			t.Errorf("%s: %d %q", name, w.Code, w.Header())
 		}
 	}
-	for _, p := range []string{"/static/index.html", "/static/server.go", "/static/seawise-logo-black.png", "/static/SEAWISE-LOGO.PNG", "/static/..%2fserver.go", "/static/%3Cscript%3E", "/static/app.js%00"} {
+	for _, p := range []string{"/static/index.html", "/static/server.go", "/static/seawise-logo.png", "/static/fonts-OFL.txt", "/static/SEAWISE-LOGO.SVG", "/static/..%2fserver.go", "/static/%3Cscript%3E", "/static/app.js%00"} {
 		if w := serve(s.SecureHandler(), req("GET", p, "192.168.1.10:8082")); w.Code != http.StatusNotFound {
 			t.Errorf("%s: %d", p, w.Code)
 		}
