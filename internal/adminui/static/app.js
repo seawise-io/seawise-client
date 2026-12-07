@@ -105,26 +105,30 @@
     }
     return s;
   }
-  function revealable(input) {
-    var wrap = el("span", "pw-wrap");
-    input.parentNode.insertBefore(wrap, input);
-    wrap.appendChild(input);
-    var b = el("button", "pw-toggle");
-    b.type = "button";
-    function set(shown) {
-      input.type = shown ? "text" : "password";
-      b.setAttribute("aria-pressed", shown ? "true" : "false");
-      b.setAttribute("aria-label", shown ? "Hide password" : "Show password");
-      b.textContent = "";
-      b.appendChild(eye(shown));
-    }
-    set(false);
-    b.addEventListener("click", function () { set(input.type === "password"); input.focus(); });
-    wrap.appendChild(b);
-    var form = input.form;
-    if (form) form.addEventListener("submit", function () { set(false); });
-    var dlg = wrap.closest("dialog");
-    if (dlg) dlg.addEventListener("close", function () { set(false); });
+  // revealable adds a show/hide button; fields in the same group show and hide together.
+  function revealable(inputs) {
+    var setters = [];
+    function setAll(shown) { setters.forEach(function (f) { f(shown); }); }
+    inputs.forEach(function (input) {
+      var wrap = el("span", "pw-wrap");
+      input.parentNode.insertBefore(wrap, input);
+      wrap.appendChild(input);
+      var b = el("button", "pw-toggle");
+      b.type = "button";
+      setters.push(function (shown) {
+        input.type = shown ? "text" : "password";
+        b.setAttribute("aria-pressed", shown ? "true" : "false");
+        b.setAttribute("aria-label", shown ? "Hide password" : "Show password");
+        b.textContent = "";
+        b.appendChild(eye(shown));
+      });
+      b.addEventListener("click", function () { setAll(input.type === "password"); input.focus(); });
+      wrap.appendChild(b);
+      if (input.form) input.form.addEventListener("submit", function () { setAll(false); });
+      var dlg = wrap.closest("dialog");
+      if (dlg) dlg.addEventListener("close", function () { setAll(false); });
+    });
+    setAll(false);
   }
   function icon(kind) {
     var s = document.createElementNS(SVG, "svg");
@@ -601,7 +605,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
-    ["setup-password", "setup-confirm", "login-password", "password-current", "password-new", "password-confirm"].forEach(function (id) { revealable($(id)); });
+    [["setup-password", "setup-confirm"], ["login-password"], ["password-current"], ["password-new", "password-confirm"]].forEach(function (g) { revealable(g.map($)); });
     route(false);
     window.addEventListener("hashchange", function () { route(true); });
     $("setup").addEventListener("submit", function (e) {
