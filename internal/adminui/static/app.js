@@ -711,12 +711,16 @@
         renderApps();
       });
     });
-    setInterval(function () {
+    function poll() {
       if (view !== "dashboard" || document.hidden || document.querySelector("dialog[open]")) return;
       loadStatus();
       loadPair();
       if (page === "apps") loadApps();
-    }, 5000);
+    }
+    setInterval(poll, 5000);
+    // Polls pause in background tabs; catch up as soon as the tab is back.
+    document.addEventListener("visibilitychange", poll);
+    window.addEventListener("focus", poll);
     $("setup").addEventListener("submit", function (e) {
       e.preventDefault();
       // The server limit is in bytes; accented letters and symbols take 2 to 4.
