@@ -11,6 +11,7 @@
   var tunnel = null;
   var messageTimer = null;
   var pendingDelete = null;
+  var selected = {};
   var account = null;
   var version = "";
   var apps = [];
@@ -172,7 +173,7 @@
   // list is rebuilt, or on another control of the same app, or on the page heading.
   function keepFocus(ul, keep, fallback) {
     if (!keep) return;
-    var controls = Array.prototype.slice.call(ul.querySelectorAll("button"));
+    var controls = Array.prototype.slice.call(ul.querySelectorAll("button, input"));
     var same = controls.filter(function (b) { return b.dataset.localId === keep.id; });
     var exact = same.filter(function (b) { return b.dataset.action === keep.action; });
     (exact[0] || same[0] || $(fallback)).focus();
@@ -212,7 +213,7 @@
   var ICON_OPEN = ["M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"];
   var ICON_TRASH = ["M3 6h18", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2", "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"];
   function askDelete(a, name, from) {
-    pendingDelete = { id: a.local_id, name: name, from: from };
+    pendingDelete = { ids: [a.local_id], name: name, from: from };
     $("delete-title").textContent = "Delete “" + name + "”?";
     $("delete-message").textContent = "This will stop exposing this app through Seawise.io.";
     $("delete-dialog").showModal();
@@ -224,10 +225,14 @@
     $("delete-dialog").close();
     if (!d) return;
     d.from.focus();
-    call("POST", "/api/apps/delete", { local_id: d.id }).then(function (r) {
-      result(r, "Removed " + d.name + ".", "Failed to delete app.");
-      loadApps();
-    });
+    if (d.ids.length === 1) {
+      call("POST", "/api/apps/delete", { local_id: d.ids[0] }).then(function (r) {
+        result(r, "Removed " + d.name + ".", "Failed to delete app.");
+        loadApps();
+      });
+      return;
+    }
+    bulk(d.ids, function (id) { return call("POST", "/api/apps/delete", { local_id: id }); }, "Removed", "deleted");
   }
   var SORT_KEY = "seawise-agent-sort";
   var sort = { by: "", desc: false };
@@ -255,6 +260,42 @@
       b.setAttribute("aria-label", "Sort by " + b.textContent.toLowerCase() + (on ? (sort.desc ? ", sorted descending" : ", sorted ascending") : ""));
     });
   }
+  // bulk runs one request per app, one after another, then reports once.
+  function bulk(ids, send, done, verb) {
+    var failed = 0;
+    ids.reduce(function (p, id) {
+      return p.then(function () { return send(id).then(function (r) { if (r.ok) delete selected[id]; else failed++; }); });
+    }, Promise.resolve()).then(function () {
+      var n = ids.length - failed;
+      if (failed) say(failed + " of " + ids.length + " apps could not be " + verb + ".", "error");
+      else say(done + " " + n + (n === 1 ? " app." : " apps."));
+      loadApps();
+    });
+  }
+  function selectedIds() {
+    return apps.map(function (a) { return a.local_id; }).filter(function (id) { return selected[id]; });
+  }
+  function renderBulk() {
+    var ids = selectedIds();
+    var all = $("select-all");
+    all.checked = ids.length > 0 && ids.length === apps.length;
+    all.indeterminate = ids.length > 0 && ids.length < apps.length;
+    all.disabled = apps.length === 0;
+    $("bulk-bar").hidden = ids.length === 0;
+    $("bulk-count").textContent = ids.length + " selected";
+  }
+  function renderAppFilter() {
+    var sel = $("access-app");
+    var keep = sel.value;
+    while (sel.options.length > 1) sel.remove(1);
+    apps.slice().sort(function (x, y) { return sortValue(x, "name").localeCompare(sortValue(y, "name")); }).forEach(function (a) {
+      var o = el("option", "", a.name || a.host + ":" + a.port);
+      o.value = a.local_id;
+      sel.appendChild(o);
+    });
+    sel.value = keep;
+    if (sel.value !== keep) sel.value = "";
+  }
   function renderApps() {
     var ul = $("apps");
     var keep = focused(ul);
@@ -265,7 +306,12 @@
     if (apps.length) sub = killed ? "all paused" : pairState !== "paired" ? "not reachable until connected" : on + " of " + apps.length + " enabled";
     $("apps-count").textContent = sub;
     $("apps-empty").hidden = apps.length > 0;
+    var live = {};
+    apps.forEach(function (a) { if (selected[a.local_id]) live[a.local_id] = true; });
+    selected = live;
     renderSort();
+    renderAppFilter();
+    renderBulk();
     sorted(apps).forEach(function (a) {
       var where = a.host + ":" + a.port;
       var name = a.name || "App at " + where;
@@ -274,7 +320,22 @@
       var li = el("li", "app-row" + (off ? " is-off" : ""));
       var ic = el("span", "app-icon" + (off ? " is-off" : ""), (a.name || "?").charAt(0).toUpperCase());
       ic.setAttribute("aria-hidden", "true");
-      li.appendChild(ic);
+      var lead = el("span", "app-lead");
+      var cb = el("input", "check");
+      cb.type = "checkbox";
+      cb.checked = !!selected[a.local_id];
+      cb.setAttribute("aria-label", "Select " + name);
+      cb.dataset.localId = a.local_id;
+      cb.dataset.action = "select";
+      cb.addEventListener("change", function () {
+        if (cb.checked) selected[a.local_id] = true; else delete selected[a.local_id];
+        li.classList.toggle("is-selected", cb.checked);
+        renderBulk();
+      });
+      if (cb.checked) li.className += " is-selected";
+      lead.appendChild(cb);
+      lead.appendChild(ic);
+      li.appendChild(lead);
       var main = el("div", "app-main");
       main.appendChild(el("span", "app-name", name));
       main.appendChild(el("span", "app-addr", where));
@@ -487,13 +548,19 @@
   }
   function loadAccess(cursor) {
     var q = "?limit=50" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
+    var filtered = false;
+    [["q", "access-q"], ["app", "access-app"], ["result", "access-result"], ["period", "access-period"]].forEach(function (f) {
+      var v = $(f[1]).value.trim();
+      if (v) { q += "&" + f[0] + "=" + encodeURIComponent(v); filtered = true; }
+    });
+    $("access-clear").hidden = !filtered;
     call("GET", "/api/access-log" + q).then(function (r) {
       var tbody = $("access-rows");
       tbody.textContent = "";
       var empty = $("access-empty");
       if (!r.ok) { empty.textContent = "Activity is not available right now."; empty.hidden = false; return; }
       var entries = r.body.entries || [];
-      empty.textContent = "No visits yet.";
+      empty.textContent = filtered ? "No visits match these filters." : "No visits yet.";
       empty.hidden = entries.length > 0 || !!cursor;
       entries.forEach(function (e) {
         var tr = document.createElement("tr");
@@ -614,6 +681,29 @@
     [["setup-password", "setup-confirm"], ["login-password"], ["password-current"], ["password-new", "password-confirm"]].forEach(function (g) { revealable(g.map($)); });
     route(false);
     window.addEventListener("hashchange", function () { route(true); });
+    $("select-all").addEventListener("change", function () {
+      var on = $("select-all").checked;
+      selected = {};
+      if (on) apps.forEach(function (a) { selected[a.local_id] = true; });
+      renderApps();
+    });
+    $("bulk-clear").addEventListener("click", function () { selected = {}; renderApps(); $("select-all").focus(); });
+    $("bulk-on").addEventListener("click", function () {
+      bulk(selectedIds(), function (id) { return call("POST", "/api/targets/review", { local_id: id, action: "enable" }); }, "Turned on", "turned on");
+    });
+    $("bulk-off").addEventListener("click", function () {
+      bulk(selectedIds(), function (id) { return call("POST", "/api/targets/review", { local_id: id, action: "disable" }); }, "Turned off", "turned off");
+    });
+    $("bulk-delete").addEventListener("click", function () {
+      var ids = selectedIds();
+      if (!ids.length) return;
+      var one = ids.length === 1 && apps.filter(function (a) { return a.local_id === ids[0]; })[0];
+      pendingDelete = { ids: ids, name: one ? one.name || one.host + ":" + one.port : ids.length + " apps", from: $("apps-heading") };
+      $("delete-title").textContent = ids.length === 1 ? "Delete 1 app?" : "Delete " + ids.length + " apps?";
+      $("delete-message").textContent = "This will stop exposing these apps through Seawise.io.";
+      $("delete-dialog").showModal();
+      $("delete-cancel").focus();
+    });
     Array.prototype.forEach.call(document.querySelectorAll(".app-head .sort"), function (b) {
       b.addEventListener("click", function () {
         sort = { by: b.dataset.sort, desc: sort.by === b.dataset.sort ? !sort.desc : false };
@@ -771,6 +861,17 @@
       });
     });
     $("access-newest").addEventListener("click", function () { loadAccess(""); });
+    ["access-app", "access-result", "access-period"].forEach(function (id) { $(id).addEventListener("change", function () { loadAccess(""); }); });
+    var searchTimer = 0;
+    $("access-q").addEventListener("input", function () {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () { loadAccess(""); }, 300);
+    });
+    $("access-clear").addEventListener("click", function () {
+      ["access-q", "access-app", "access-result", "access-period"].forEach(function (id) { $(id).value = ""; });
+      loadAccess("");
+      $("access-q").focus();
+    });
     $("access-older").addEventListener("click", function () { if (accessCursor) loadAccess(accessCursor); });
 
     $("password-open").addEventListener("click", function () {

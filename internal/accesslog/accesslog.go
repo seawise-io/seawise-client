@@ -499,9 +499,26 @@ func ParseLine(line []byte) (Entry, error) {
 	return e, nil
 }
 
+// Verdict is a filter's answer for one entry.
+type Verdict int
+
+const (
+	Take Verdict = iota
+	Skip
+	// Stop skips the entry and ends the scan: nothing older can match.
+	Stop
+)
+
 // Page returns up to limit entries, newest first, starting at cursor (empty
 // for the newest entry). Next is empty when there is nothing older.
 func (l *Log) Page(cursor string, limit int) (Page, error) {
+	return l.PageFiltered(cursor, limit, nil)
+}
+
+// PageFiltered is Page keeping only the entries filter takes (nil takes
+// all). Skipped entries count against the scan budget, so a page can hold
+// fewer than limit entries and still have a Next.
+func (l *Log) PageFiltered(cursor string, limit int, filter func(Entry) Verdict) (Page, error) {
 	if limit <= 0 {
 		limit = DefaultPage
 	}
@@ -531,9 +548,12 @@ func (l *Log) Page(cursor string, limit int) (Page, error) {
 	out := Page{Entries: []Entry{}}
 	budget := scanBudget{lines: maxScanLines, bytes: maxScanBytes}
 	for ; i >= 0; i, off = i-1, -1 {
-		pos, err := readBack(files[i].path, off, limit-len(out.Entries), &out.Entries, &budget)
+		pos, stop, err := readBack(files[i].path, off, limit-len(out.Entries), &out.Entries, &budget, filter)
 		if err != nil {
 			continue
+		}
+		if stop {
+			break
 		}
 		if len(out.Entries) >= limit || budget.spent() {
 			if pos > 0 || i > 0 {
@@ -569,15 +589,15 @@ func (b *scanBudget) spent() bool { return b.lines <= 0 || b.bytes <= 0 }
 // off (-1 for the end of the file), and returns the offset of the last line
 // consumed. Lines that are too long or invalid are skipped but count
 // against budget.
-func readBack(path string, off int64, n int, out *[]Entry, budget *scanBudget) (int64, error) {
+func readBack(path string, off int64, n int, out *[]Entry, budget *scanBudget, filter func(Entry) Verdict) (int64, bool, error) {
 	f, err := store.OpenOwned(path, os.O_RDONLY)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	r := &backReader{f: f}
 	size := info.Size()
@@ -587,7 +607,7 @@ func readBack(path string, off int64, n int, out *[]Entry, budget *scanBudget) (
 		// is still being written or was cut short.
 		nl, err := r.lastNewline(size)
 		if err != nil {
-			return 0, err
+			return 0, false, err
 		}
 		pos = nl + 1
 	}
@@ -595,24 +615,33 @@ func readBack(path string, off int64, n int, out *[]Entry, budget *scanBudget) (
 		end := pos - 1
 		nl, err := r.lastNewline(end)
 		if err != nil {
-			return pos, err
+			return pos, false, err
 		}
 		start := nl + 1
 		if end-start <= MaxLine {
 			line, err := r.load(start, end)
 			if err != nil {
-				return pos, err
+				return pos, false, err
 			}
 			if e, err := ParseLine(line); err == nil {
-				*out = append(*out, e)
-				added++
+				v := Take
+				if filter != nil {
+					v = filter(e)
+				}
+				if v == Stop {
+					return start, true, nil
+				}
+				if v == Take {
+					*out = append(*out, e)
+					added++
+				}
 			}
 		}
 		budget.lines--
 		budget.bytes -= pos - start
 		pos = start
 	}
-	return pos, nil
+	return pos, false, nil
 }
 
 // backReader caches one window of a file for backward scans.

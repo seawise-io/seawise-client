@@ -446,3 +446,39 @@ func TestPageBoundsScannedLines(t *testing.T) {
 		t.Fatalf("entry not reached by paging: %+v", got)
 	}
 }
+
+func TestPageFilteredTakesSkipsAndStops(t *testing.T) {
+	c := &clock{now: t0}
+	l := open(t, ownerDir(t), c, nil)
+	for i := 0; i < 120; i++ {
+		l.Record(entry(i, t0.Add(time.Duration(i)*time.Second)))
+	}
+	l.Flush()
+	even := func(e Entry) Verdict {
+		if e.BytesIn%2 == 0 {
+			return Take
+		}
+		return Skip
+	}
+	p, err := l.PageFiltered("", 10, even)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Entries) != 10 || p.Entries[0].BytesIn != 118 || p.Entries[9].BytesIn != 100 || p.Next == "" {
+		t.Fatalf("even page: %d entries, first %d, next %q", len(p.Entries), p.Entries[0].BytesIn, p.Next)
+	}
+	p, err = l.PageFiltered(p.Next, 10, even)
+	if err != nil || len(p.Entries) == 0 || p.Entries[0].BytesIn != 98 {
+		t.Fatalf("next even page: %+v %v", p.Entries, err)
+	}
+	recent := func(e Entry) Verdict {
+		if e.BytesIn < 115 {
+			return Stop
+		}
+		return Take
+	}
+	p, err = l.PageFiltered("", 50, recent)
+	if err != nil || len(p.Entries) != 5 || p.Next != "" {
+		t.Fatalf("stop: %d entries, next %q, %v", len(p.Entries), p.Next, err)
+	}
+}

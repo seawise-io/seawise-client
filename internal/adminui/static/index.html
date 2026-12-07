@@ -135,8 +135,15 @@
 </div>
 <p id="paused-note" class="page-note" hidden>Nothing on this computer can be reached from Seawise.io. Your links and settings are kept, and Resume all brings back the apps that were enabled.</p>
 
+<div id="bulk-bar" class="bulk-bar" role="region" aria-label="Selected apps" hidden>
+<span id="bulk-count" class="bulk-count" aria-live="polite"></span>
+<button id="bulk-on" class="btn btn-sm" type="button">Turn on</button>
+<button id="bulk-off" class="btn btn-sm" type="button">Turn off</button>
+<button id="bulk-delete" class="btn btn-sm btn-disconnect" type="button">Delete</button>
+<button id="bulk-clear" class="btn-text" type="button">Clear selection</button>
+</div>
 <div class="table-card">
-<div class="app-row app-head"><span></span><button type="button" class="sort" data-sort="name">Name</button><button type="button" class="sort" data-sort="status">Status</button><button type="button" class="sort" data-sort="enabled">Enabled</button><span></span></div>
+<div class="app-row app-head"><span class="app-lead"><input id="select-all" class="check" type="checkbox" aria-label="Select all apps"></span><button type="button" class="sort" data-sort="name">Name</button><button type="button" class="sort" data-sort="status">Status</button><button type="button" class="sort" data-sort="enabled">Enabled</button><span></span></div>
 <ul id="apps" class="app-list" aria-labelledby="apps-heading"></ul>
 <p id="apps-empty" class="empty" hidden>No apps yet. Add one to share it through Seawise.io.</p>
 </div>
@@ -145,6 +152,13 @@
 <section id="page-activity" class="page" aria-labelledby="access-heading" hidden>
 <div class="page-head"><h1 id="access-heading" tabindex="-1">Activity</h1></div>
 <p class="page-note">Every visit to your apps through Seawise.io, newest first. Kept for 30 days, on this computer only.</p>
+<div class="filters" role="search">
+<input id="access-q" class="filter-search" type="search" maxlength="100" placeholder="Search apps, addresses or visitors" aria-label="Search activity">
+<select id="access-app" class="filter" aria-label="App"><option value="">All apps</option></select>
+<select id="access-result" class="filter" aria-label="Result"><option value="">All results</option><option value="ok">OK</option><option value="refused">Refused</option><option value="denied">Denied</option><option value="unreachable">No reply</option><option value="busy">Busy</option><option value="malformed">Malformed</option></select>
+<select id="access-period" class="filter" aria-label="Time"><option value="">Last 30 days</option><option value="1h">Last hour</option><option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option></select>
+<button id="access-clear" class="btn-text" type="button" hidden>Clear filters</button>
+</div>
 <div class="table-card scroll" role="region" aria-labelledby="access-heading" tabindex="0">
 <table id="access" class="log">
 <thead><tr><th scope="col">Time</th><th scope="col">App</th><th scope="col">From</th><th scope="col">Sent</th><th scope="col">Received</th><th scope="col">Length</th><th scope="col">Result</th></tr></thead>
