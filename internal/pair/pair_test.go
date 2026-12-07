@@ -242,6 +242,9 @@ func TestPairFlow(t *testing.T) {
 	if v.p.Status().ServerName != "nas" {
 		t.Fatalf("OnPaired %d, status %+v", v.paired.Load(), v.p.Status())
 	}
+	if got := v.p.Status().AccountURL; got != "https://seawise.io/servers" {
+		t.Fatalf("account url %q", got)
+	}
 	for _, path := range []string{PathRequest, PathStatus, PathComplete} {
 		for _, kid := range v.fake.keyIDs(path) {
 			if kid != k.KeyID() {

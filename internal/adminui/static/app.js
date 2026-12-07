@@ -435,7 +435,7 @@
       else if (account && account.user_email) {
         meta.appendChild(document.createTextNode("connected to "));
         meta.appendChild(el("strong", "", account.user_email));
-      } else meta.textContent = "Connected to Seawise.io.";
+      }
     } else if (pairState === "pending") {
       kind = "pill-warn pill-busy"; text = "Waiting for approval";
       meta.textContent = s.error || "Approve the code on Seawise.io.";
@@ -553,6 +553,9 @@
     open.hidden = paired;
     open.textContent = pending ? "Show code" : reconnect ? "Reconnect" : "Connect to account";
     $("disconnect-open").hidden = !(paired || reconnect);
+    var acct = $("account-open");
+    acct.hidden = !(paired && /^https?:\/\//.test(s.account_url || ""));
+    if (!acct.hidden) acct.href = s.account_url;
     $("pair-dialog-title").textContent = pending ? "Approve on Seawise.io" : "Connect to your Seawise.io account";
     $("pair-form").hidden = paired || pending;
     $("pair-error").textContent = !paired && !pending && s.error ? s.error : "";

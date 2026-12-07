@@ -80,6 +80,7 @@ type Status struct {
 	ExpiresAt      time.Time `json:"expires_at,omitzero"`
 	KeyFingerprint string    `json:"key_fingerprint,omitempty"`
 	ServerName     string    `json:"server_name,omitempty"`
+	AccountURL     string    `json:"account_url,omitempty"`
 	Error          string    `json:"error,omitempty"`
 }
 
@@ -134,7 +135,7 @@ func (p *Pairer) Status() Status {
 	p.mu.Unlock()
 	if acc := p.cfg.Store.State().Account; acc != nil {
 		if !p.reconnectable() {
-			return Status{State: StatePaired, ServerName: acc.ServerName}
+			return Status{State: StatePaired, ServerName: acc.ServerName, AccountURL: webPage(p.cfg.WebURL, "/servers")}
 		}
 		if s.State == StatePending || s.State == StateFailed {
 			return s
@@ -402,12 +403,15 @@ func deviceCodeBody(code string) []byte {
 
 // approveURL is the page where the owner types the code; the code is
 // never put in the link, so a link cannot approve a request.
-func approveURL(web string) string {
+func approveURL(web string) string { return webPage(web, "/connect") }
+
+// webPage is path on the site, or "" when web is not a bare site origin.
+func webPage(web, path string) string {
 	u, err := url.Parse(web)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
 		return ""
 	}
-	return (&url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/connect"}).String()
+	return (&url.URL{Scheme: u.Scheme, Host: u.Host, Path: path}).String()
 }
 
 // poll checks the code until it is approved, refused or expired.
