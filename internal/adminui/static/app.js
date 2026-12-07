@@ -229,6 +229,32 @@
       loadApps();
     });
   }
+  var SORT_KEY = "seawise-agent-sort";
+  var sort = { by: "", desc: false };
+  try { var saved = JSON.parse(localStorage.getItem(SORT_KEY) || "{}"); if (saved.by) sort = { by: String(saved.by), desc: !!saved.desc }; } catch (e) { /* no saved order */ }
+  var STATUS_ORDER = ["Online", "Syncing", "Paused", "Offline", "Disabled"];
+  function sortValue(a, by) {
+    if (by === "name") return (a.name || a.host + ":" + a.port).toLowerCase();
+    if (by === "status") { var i = STATUS_ORDER.indexOf(appStatus(a)[1]); return i < 0 ? STATUS_ORDER.length : i; }
+    return a.status === "disabled" ? 1 : 0;
+  }
+  function sorted(list) {
+    if (!sort.by) return list;
+    return list.slice().sort(function (x, y) {
+      var a = sortValue(x, sort.by), b = sortValue(y, sort.by);
+      var c = typeof a === "string" ? a.localeCompare(b) : a - b;
+      if (c === 0) c = sortValue(x, "name").localeCompare(sortValue(y, "name"));
+      return sort.desc ? -c : c;
+    });
+  }
+  function renderSort() {
+    Array.prototype.forEach.call(document.querySelectorAll(".app-head .sort"), function (b) {
+      var on = b.dataset.sort === sort.by;
+      b.classList.toggle("is-asc", on && !sort.desc);
+      b.classList.toggle("is-desc", on && sort.desc);
+      b.setAttribute("aria-label", "Sort by " + b.textContent.toLowerCase() + (on ? (sort.desc ? ", sorted descending" : ", sorted ascending") : ""));
+    });
+  }
   function renderApps() {
     var ul = $("apps");
     var keep = focused(ul);
@@ -239,7 +265,8 @@
     if (apps.length) sub = killed ? "all paused" : pairState !== "paired" ? "not reachable until connected" : on + " of " + apps.length + " enabled";
     $("apps-count").textContent = sub;
     $("apps-empty").hidden = apps.length > 0;
-    apps.forEach(function (a) {
+    renderSort();
+    sorted(apps).forEach(function (a) {
       var where = a.host + ":" + a.port;
       var name = a.name || "App at " + where;
       var rv = review[a.local_id] || {};
@@ -569,6 +596,13 @@
     [["setup-password", "setup-confirm"], ["login-password"], ["password-current"], ["password-new", "password-confirm"]].forEach(function (g) { revealable(g.map($)); });
     route(false);
     window.addEventListener("hashchange", function () { route(true); });
+    Array.prototype.forEach.call(document.querySelectorAll(".app-head .sort"), function (b) {
+      b.addEventListener("click", function () {
+        sort = { by: b.dataset.sort, desc: sort.by === b.dataset.sort ? !sort.desc : false };
+        try { localStorage.setItem(SORT_KEY, JSON.stringify(sort)); } catch (e) { /* storage off */ }
+        renderApps();
+      });
+    });
     setInterval(function () {
       if (view !== "dashboard" || document.hidden || document.querySelector("dialog[open]")) return;
       loadStatus();
