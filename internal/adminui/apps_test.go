@@ -329,7 +329,7 @@ func TestAppsListShape(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || len(got.Apps) != 3 {
 		t.Fatalf("list %s", w.Body)
 	}
-	want := map[string]bool{"local_id": true, "name": true, "host": true, "port": true, "icon_url": true, "server_service_id": true, "subdomain": true, "status": true, "id": true}
+	want := map[string]bool{"local_id": true, "name": true, "host": true, "port": true, "icon_url": true, "server_service_id": true, "subdomain": true, "url": true, "status": true, "id": true}
 	for _, a := range got.Apps {
 		for k := range a {
 			if !want[k] {
@@ -341,6 +341,9 @@ func TestAppsListShape(t *testing.T) {
 		if got.Apps[i]["status"] != s {
 			t.Errorf("app %d status %v, want %s", i, got.Apps[i]["status"], s)
 		}
+	}
+	if got.Apps[0]["url"] != "https://calm-otter.seawise.dev" || got.Apps[1]["url"] != nil {
+		t.Errorf("app urls %v %v", got.Apps[0]["url"], got.Apps[1]["url"])
 	}
 	if got.Apps[0]["id"] != "bbbbbbbb-0000-4000-8000-000000000001" || got.Apps[0]["subdomain"] != "calm-otter" {
 		t.Errorf("app 0 %+v", got.Apps[0])

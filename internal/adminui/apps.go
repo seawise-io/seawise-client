@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/seawise/client/internal/appsync"
+	"github.com/seawise/client/internal/constants"
 	"github.com/seawise/client/internal/store"
 	"github.com/seawise/client/internal/validation"
 )
@@ -25,6 +26,7 @@ type appRow struct {
 	IconURL         string `json:"icon_url"`
 	ServerServiceID string `json:"server_service_id"`
 	Subdomain       string `json:"subdomain"`
+	URL             string `json:"url,omitempty"`
 	Status          string `json:"status"`
 	ID              string `json:"id"`
 	// RemovedFromAccount: deleted on the website, kept here turned off.
@@ -38,9 +40,13 @@ func rowOf(t store.Target) appRow {
 	} else if t.ServerServiceID != "" {
 		status = "registered"
 	}
+	url := ""
+	if t.Subdomain != "" {
+		url = "https://" + t.Subdomain + "." + constants.DefaultSubdomainHost
+	}
 	return appRow{LocalID: t.LocalID, Name: t.Name, Host: t.Host, Port: t.Port, IconURL: t.IconURL,
 		ServerServiceID: t.ServerServiceID, Subdomain: t.Subdomain, Status: status, ID: t.ServerServiceID,
-		RemovedFromAccount: t.RemovedFromAccount}
+		RemovedFromAccount: t.RemovedFromAccount, URL: url}
 }
 
 func (s *Server) handleAppList(w http.ResponseWriter, r *http.Request) {

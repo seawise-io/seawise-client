@@ -276,6 +276,14 @@
       swWrap.appendChild(sw);
       li.appendChild(swWrap);
       var end = el("div", "app-end");
+      if (st[1] === "Online" && /^https:\/\//.test(a.url || "")) {
+        var open = el("a", "btn", "Open");
+        open.href = a.url;
+        open.target = "_blank";
+        open.rel = "noopener noreferrer";
+        open.setAttribute("aria-label", "Open " + name);
+        end.appendChild(open);
+      }
       end.appendChild(rowMenu(a, name));
       li.appendChild(end);
       ul.appendChild(li);
@@ -326,17 +334,22 @@
     var text = "";
     var line = label ? label + "." : "";
     if (u.available && u.available.version) {
-      text = "Version " + u.available.version + " is available on the " + u.channel + " channel. " +
-        "To update, pull " + u.available.ref + " (the signed image digest) and recreate the container. " +
-        "This agent does not update itself.";
+      text = "Version " + u.available.version + " is available. This agent does not update itself: recreate its container with the new image.";
       line += " Version " + u.available.version + " is available.";
     } else if (u.state === "expired") {
       text = "Update information could not be verified because it has expired. Your apps are not affected.";
     } else if (u.state === "ok") {
       line += " Up to date.";
     }
-    $("update").textContent = text;
-    $("update").hidden = !text;
+    var box = $("update");
+    box.textContent = text;
+    if (text && u.available && u.available.ref) {
+      var more = el("details", "banner-more");
+      more.appendChild(el("summary", "", "Show image"));
+      more.appendChild(el("code", "", u.available.ref));
+      box.appendChild(more);
+    }
+    box.hidden = !text;
     $("settings-version").textContent = line.trim();
   }
   function renderClock(status) {
@@ -422,9 +435,11 @@
     call("GET", "/api/access-log" + q).then(function (r) {
       var tbody = $("access-rows");
       tbody.textContent = "";
-      if (!r.ok) { say(r.body.error || "Could not load the activity.", "error"); return; }
+      var empty = $("access-empty");
+      if (!r.ok) { empty.textContent = "Activity is not available right now."; empty.hidden = false; return; }
       var entries = r.body.entries || [];
-      $("access-empty").hidden = entries.length > 0 || !!cursor;
+      empty.textContent = "No visits yet.";
+      empty.hidden = entries.length > 0 || !!cursor;
       entries.forEach(function (e) {
         var tr = document.createElement("tr");
         cell(tr, fmtTime(e.time), "t-time");
