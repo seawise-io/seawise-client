@@ -378,7 +378,7 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 		s.serveFile(w, "app.js", "text/javascript; charset=utf-8")
 	case "app.css":
 		s.serveFile(w, "app.css", "text/css; charset=utf-8")
-	case "seawise-logo.svg", "seawise-icon.svg", "agent-favicon-white.svg", "agent-favicon-black.svg", "wave.svg":
+	case "seawise-logo.svg", "seawise-icon.svg", "agent-favicon-white.svg", "agent-favicon-black.svg", "wave-a.svg", "wave-b.svg":
 		s.serveFile(w, r.PathValue("file"), "image/svg+xml")
 	case "geist.woff2", "geist-mono.woff2", "outfit-agent.woff2":
 		s.serveFile(w, r.PathValue("file"), "font/woff2")
