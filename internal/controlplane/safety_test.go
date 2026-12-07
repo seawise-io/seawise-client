@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/seawise/client/internal/store"
+	"github.com/seawise/client/internal/targetpolicy"
 )
 
 var t0 = time.Date(2026, 10, 8, 12, 0, 0, 0, time.UTC)
@@ -173,22 +174,49 @@ func TestPlanDisableNeedsPersistence(t *testing.T) {
 	}
 }
 
-func TestServerDisableIsOnlyARequest(t *testing.T) {
-	st := store.State{Targets: []store.Target{target("a", sidA, "10.0.0.2", 80, "s-a")}}
-	changed, _ := Plan{RequestDisable: []string{"a"}}.Apply(&st, t0, DefaultServerDisablesPerDay)
-	a := st.Targets[0]
-	if !changed || a.Disabled || a.ServerDisableRequestedAt == nil || len(st.ServerDisableLog) != 1 {
-		t.Fatalf("server disable applied directly: %+v", a)
+func TestServerDisableIsAccepted(t *testing.T) {
+	st := store.State{Targets: []store.Target{target("a", sidA, "10.0.0.2", 80, "s-a"), target("b", sidB, "10.0.0.3", 80, "s-b")}}
+	changed, notices := Plan{RequestDisable: []string{"a"}}.Apply(&st, t0, DefaultServerDisablesPerDay)
+	a, b := st.Targets[0], st.Targets[1]
+	if !changed || !a.Disabled || a.ServerDisableRequestedAt != nil || len(st.ServerDisableLog) != 1 {
+		t.Fatalf("server disable not applied as accepted: %+v", a)
+	}
+	if a.ServerServiceID != sidA || a.Subdomain != "s-a" || a.RemovedFromAccount {
+		t.Fatalf("accepting changed more than the accept action: %+v", a)
+	}
+	if b.Disabled || kinds(Plan{Notices: notices})[NoticeDisabled] != 1 {
+		t.Fatalf("other app touched or no notice: %+v %v", b, notices)
 	}
 	// The same request again is not counted twice.
 	Plan{RequestDisable: []string{"a"}}.Apply(&st, t0.Add(time.Minute), DefaultServerDisablesPerDay)
 	if len(st.ServerDisableLog) != 1 {
 		t.Fatalf("duplicate request logged: %v", st.ServerDisableLog)
 	}
-	// The server no longer asking clears the request.
-	changed, _ = Plan{ClearRequest: []string{"a"}}.Apply(&st, t0.Add(2*time.Minute), DefaultServerDisablesPerDay)
-	if !changed || st.Targets[0].ServerDisableRequestedAt != nil {
-		t.Fatal("request not cleared")
+	// The owner can turn it back on; it stays on until the server asks again.
+	if err := targetpolicy.Enable(&st, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if changed, _ := (Plan{}).Apply(&st, t0.Add(2*time.Minute), DefaultServerDisablesPerDay); changed || st.Targets[0].Disabled {
+		t.Fatal("app turned off again without a new request")
+	}
+}
+
+// A request recorded by an earlier version, still waiting for the owner, is accepted on the next sync.
+func TestPendingServerDisableIsAccepted(t *testing.T) {
+	at := t0.Add(-time.Hour)
+	tg := target("a", sidA, "10.0.0.2", 80, "s-a")
+	tg.ServerDisableRequestedAt = &at
+	st := store.State{Targets: []store.Target{tg}}
+	changed, _ := (Plan{}).Apply(&st, t0, DefaultServerDisablesPerDay)
+	if !changed || !st.Targets[0].Disabled || st.Targets[0].ServerDisableRequestedAt != nil {
+		t.Fatalf("pending request not accepted: %+v", st.Targets[0])
+	}
+	// A request the server withdrew in the same list is not applied.
+	tg.ServerDisableRequestedAt = &at
+	st = store.State{Targets: []store.Target{tg}}
+	Plan{ClearRequest: []string{"a"}}.Apply(&st, t0, DefaultServerDisablesPerDay)
+	if st.Targets[0].Disabled || st.Targets[0].ServerDisableRequestedAt != nil {
+		t.Fatalf("withdrawn request applied: %+v", st.Targets[0])
 	}
 }
 
@@ -204,19 +232,19 @@ func TestServerDisableRollingCap(t *testing.T) {
 		Plan{RequestDisable: []string{ids[i]}}.Apply(&st, t0.Add(time.Duration(i)*time.Hour), 3)
 	}
 	_, notices := Plan{RequestDisable: []string{"d"}}.Apply(&st, t0.Add(4*time.Hour), 3)
-	if st.Targets[3].ServerDisableRequestedAt != nil || kinds(Plan{Notices: notices})[NoticeDisableCap] != 1 {
+	if st.Targets[3].Disabled || kinds(Plan{Notices: notices})[NoticeDisableCap] != 1 {
 		t.Fatalf("cap not enforced across syncs: %+v", st.Targets[3])
 	}
 	// A batch that would exceed the cap records nothing.
 	st2 := store.State{Targets: append([]store.Target(nil), targets...)}
 	Plan{RequestDisable: ids}.Apply(&st2, t0, 3)
 	for _, tg := range st2.Targets {
-		if tg.ServerDisableRequestedAt != nil {
+		if tg.ServerDisableRequestedAt != nil || tg.Disabled {
 			t.Fatal("partial batch over cap recorded")
 		}
 	}
 	Plan{RequestDisable: []string{"d"}}.Apply(&st, t0.Add(25*time.Hour), 3)
-	if st.Targets[3].ServerDisableRequestedAt == nil {
+	if !st.Targets[3].Disabled {
 		t.Fatal("rolling window did not move on")
 	}
 	if len(st.ServerDisableLog) > 3 {

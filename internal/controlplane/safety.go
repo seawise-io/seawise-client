@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/seawise/client/internal/store"
+	"github.com/seawise/client/internal/targetpolicy"
 )
 
 const (
@@ -77,6 +78,7 @@ const (
 	NoticeSubdomainDiffer NoticeKind = "subdomain_differs"
 	NoticeDisablePending  NoticeKind = "disable_pending"
 	NoticeDisableCap      NoticeKind = "disable_cap"
+	NoticeDisabled        NoticeKind = "disabled_by_server"
 )
 
 type Notice struct {
@@ -86,8 +88,9 @@ type Notice struct {
 }
 
 // Plan is the only set of local changes a service list can cause. A server
-// request to disable an app is recorded for the owner to accept; it never
-// turns the app off by itself.
+// request to disable an app, once confirmed over time and within the daily
+// cap, turns the app off here as if the owner had accepted it; the owner can
+// turn it back on locally.
 type Plan struct {
 	FillSubdomain  map[string]string
 	RequestDisable []string
@@ -160,6 +163,16 @@ func (p Plan) Apply(st *store.State, now time.Time, perDay int) (bool, []Notice)
 			st.ServerDisableLog = append(st.ServerDisableLog, now)
 		}
 		changed = true
+	}
+	for i := range st.Targets {
+		t := &st.Targets[i]
+		if t.ServerDisableRequestedAt == nil || t.Disabled {
+			continue
+		}
+		if err := targetpolicy.AcceptServerDisable(st, t.LocalID); err == nil {
+			notices = append(notices, Notice{Kind: NoticeDisabled, LocalID: t.LocalID})
+			changed = true
+		}
 	}
 	return changed, notices
 }

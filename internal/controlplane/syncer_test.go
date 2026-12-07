@@ -267,7 +267,7 @@ func TestSyncerUnpairedDoesNothing(t *testing.T) {
 	}
 }
 
-func TestSyncerServerDisableNeedsOwner(t *testing.T) {
+func TestSyncerServerDisableTurnsAppOff(t *testing.T) {
 	f := newFake(t, func(w http.ResponseWriter, r *http.Request, n int) {
 		if r.Method == "GET" {
 			jsonReply(w, 200, `{"data":[{"id":"`+sidA+`","name":"jellyfin","host":"192.168.1.20","port":8096,"subdomain":"calm-otter","status":"disabled"}]}`)
@@ -283,8 +283,8 @@ func TestSyncerServerDisableNeedsOwner(t *testing.T) {
 	clk.Add(11 * time.Minute)
 	s.Step(context.Background())
 	a := st.State().Targets[0]
-	if a.Disabled || a.ServerDisableRequestedAt == nil || ag.reconciles != 0 || len(st.State().ServerDisableLog) != 1 {
-		t.Fatalf("server disable not left to the owner: %+v reconciles %d", a, ag.reconciles)
+	if !a.Disabled || a.ServerDisableRequestedAt != nil || ag.reconciles != 1 || len(st.State().ServerDisableLog) != 1 {
+		t.Fatalf("server disable not applied: %+v reconciles %d", a, ag.reconciles)
 	}
 }
 
