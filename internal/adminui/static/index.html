@@ -19,15 +19,55 @@
 <p class="lockup lockup-center"><img src="/static/seawise-logo.svg" alt="Seawise.io" width="103" height="20"><span class="lockup-rule" aria-hidden="true"></span><span class="lockup-word">agent</span></p>
 
 <form id="setup" class="auth-card" hidden>
+<p class="step">Step 1 of 4</p>
 <h2 tabindex="-1">Set a password</h2>
 <p class="lead">This password protects this page on your network. You will use it each time you open the agent.</p>
 <label class="label" for="setup-password">New password</label>
 <input id="setup-password" name="password" type="password" autocomplete="new-password" maxlength="72" required aria-describedby="setup-password-hint">
-<p id="setup-password-hint" class="hint">10 to 72 bytes. Most letters count as 1. Accented letters and symbols count as 2 to 4.</p>
+<p id="setup-password-hint" class="hint">At least 10 characters.</p>
+<label class="label" for="setup-confirm">Confirm password</label>
+<input id="setup-confirm" name="confirm" type="password" autocomplete="new-password" maxlength="72" required>
 <p id="setup-error" class="form-error" aria-hidden="true"></p>
-<button type="submit" class="btn btn-primary btn-block btn-lg">Set password</button>
+<button type="submit" class="btn btn-primary btn-block btn-lg">Continue</button>
 <p class="fine">For safety, a password can only be set within 5 minutes of the agent starting.</p>
 </form>
+
+<section id="wizard" class="auth-card" hidden>
+<form id="wiz-name" data-step hidden>
+<p class="step">Step 2 of 4</p>
+<h2 tabindex="-1">Name this agent</h2>
+<p class="lead">Pick a name you will recognise in your Seawise.io account, like the computer it runs on.</p>
+<label class="label" for="wiz-agent-name">Agent name</label>
+<input id="wiz-agent-name" type="text" maxlength="100" placeholder="Home server" required>
+<p id="wiz-name-error" class="form-error" role="alert"></p>
+<button type="submit" class="btn btn-primary btn-block btn-lg">Continue</button>
+</form>
+<div id="wiz-connect" data-step hidden>
+<p class="step">Step 3 of 4</p>
+<h2 tabindex="-1">Connect to your account</h2>
+<p class="lead">Open Seawise.io, sign in, and check this code matches before you approve.</p>
+<p id="wiz-code" class="pair-code"></p>
+<p class="pair-wait"><span class="spinner" aria-hidden="true"></span>Waiting for you to approve</p>
+<a id="wiz-link" class="btn btn-primary btn-block btn-lg" href="#" target="_blank" rel="noopener noreferrer">Open Seawise.io to approve</a>
+<p id="wiz-connect-error" class="form-error" role="alert"></p>
+<p class="center"><button id="wiz-connect-skip" class="btn-text" type="button">Skip, connect later</button></p>
+</div>
+<form id="wiz-app" data-step hidden>
+<p class="step">Step 4 of 4</p>
+<h2 tabindex="-1">Add your first app</h2>
+<p class="lead">Point the agent at an app on your network. You can add more later.</p>
+<label class="label" for="wiz-app-name">Name</label>
+<input id="wiz-app-name" type="text" maxlength="100" placeholder="Jellyfin" required>
+<div class="field-pair">
+<div class="field-grow"><label class="label" for="wiz-app-host">Address</label><input id="wiz-app-host" type="text" maxlength="255" placeholder="jellyfin" required></div>
+<div class="field-port"><label class="label" for="wiz-app-port">Port</label><input id="wiz-app-port" type="number" min="1" max="65535" placeholder="8096" required></div>
+</div>
+<p class="hint">A container name, host.docker.internal, or an IP like 192.168.1.5.</p>
+<p id="wiz-app-error" class="form-error" role="alert"></p>
+<button type="submit" class="btn btn-primary btn-block btn-lg">Add app</button>
+<p class="center"><button id="wiz-app-skip" class="btn-text" type="button">Skip for now</button></p>
+</form>
+</section>
 
 <section id="closed" class="auth-card" hidden>
 <h2 tabindex="-1">Setup closed</h2>

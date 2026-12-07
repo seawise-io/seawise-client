@@ -99,6 +99,7 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px
 .auth-inner { position: relative; width: 400px; max-width: 100%; }
 .auth-card { margin-top: 28px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 28px; }
 .auth-card h2 { font-size: 18px; font-weight: 600; color: #FFFFFF; }
+.step { margin-bottom: 10px; font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--primary); }
 .lead { margin-top: 8px; font-size: 14px; line-height: 1.55; color: var(--text-2); }
 .auth-card .btn-block { margin-top: 20px; }
 .fine { margin-top: 16px; font-size: 12px; line-height: 1.5; color: var(--text-3); }

@@ -23,7 +23,7 @@
   // heading so keyboard and screen reader users are not left on a hidden element.
   function show(id) {
     var signedIn = id === "dashboard";
-    ["setup", "closed", "login"].forEach(function (x) { $(x).hidden = x !== id; });
+    ["setup", "closed", "login", "wizard"].forEach(function (x) { $(x).hidden = x !== id; });
     $("auth").hidden = signedIn;
     $("dashboard").hidden = !signedIn;
     if (!signedIn) { closeMenus(false); closeDialogs(); }
@@ -31,7 +31,9 @@
     view = id;
   }
   function heading(id) {
-    return id === "dashboard" ? $("page-" + (page || "apps")).querySelector("h1") : $(id).querySelector("h2");
+    if (id === "dashboard") return $("page-" + (page || "apps")).querySelector("h1");
+    if (id === "wizard") return $(id).querySelector("[data-step]:not([hidden]) h2") || $(id);
+    return $(id).querySelector("h2");
   }
   function route(focus) {
     var name = (location.hash || "").replace(/^#\/?/, "");
@@ -506,6 +508,35 @@
     });
   }
 
+  // The first-run wizard lives for this browser tab only; reloading lands on the main screen.
+  var WIZ = "seawise-agent-wizard";
+  var wizShown = "";
+  function wizStep() { try { return sessionStorage.getItem(WIZ) || ""; } catch (e) { return ""; } }
+  function setWiz(step) {
+    try { if (step) sessionStorage.setItem(WIZ, step); else sessionStorage.removeItem(WIZ); } catch (e) { /* storage off: no wizard */ }
+    if (!step) { show("dashboard"); return; }
+    renderWizard();
+  }
+  function renderWizard() {
+    var step = wizStep();
+    if (step === "connect" && pairState === "paired") step = "app";
+    if (step !== wizStep()) { try { sessionStorage.setItem(WIZ, step); } catch (e) { /* ignore */ } }
+    ["name", "connect", "app"].forEach(function (k) { $("wiz-" + k).hidden = k !== step; });
+    if (step === "connect") {
+      var s = pairInfo || {};
+      $("wiz-code").textContent = s.code || "";
+      var url = typeof s.approve_url === "string" && /^https?:\/\//.test(s.approve_url) ? s.approve_url : "";
+      $("wiz-link").hidden = !url;
+      $("wiz-link").href = url || "#";
+      $("wiz-connect-error").textContent = s.state !== "pending" && s.error ? s.error : "";
+    }
+    show("wizard");
+    if (wizShown !== step) {
+      wizShown = step;
+      var input = $("wiz-" + step).querySelector("input");
+      (input || heading("wizard")).focus();
+    }
+  }
   function renderPair(s) {
     s = s || {};
     var paired = s.state === "paired";
@@ -533,6 +564,7 @@
     var was = pairState;
     pairState = s.state || "";
     pairInfo = s;
+    if (wizStep()) { renderWizard(); if (was === "pending" && paired) refresh(); return; }
     renderTop();
     renderKill();
     renderApps();
@@ -560,7 +592,7 @@
       csrf = s.csrf || "";
       if (s.setup_required) { show(s.setup_timed_out ? "closed" : "setup"); return; }
       if (!s.authenticated) { show("login"); return; }
-      show("dashboard");
+      if (!wizStep()) show("dashboard");
       loadStatus();
       loadPair();
       loadApps();
@@ -569,16 +601,21 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
-    ["setup-password", "login-password", "password-current", "password-new", "password-confirm"].forEach(function (id) { revealable($(id)); });
+    ["setup-password", "setup-confirm", "login-password", "password-current", "password-new", "password-confirm"].forEach(function (id) { revealable($(id)); });
     route(false);
     window.addEventListener("hashchange", function () { route(true); });
     $("setup").addEventListener("submit", function (e) {
       e.preventDefault();
       // The server limit is in bytes; accented letters and symbols take 2 to 4.
       var bytes = new TextEncoder().encode($("setup-password").value).length;
-      if (bytes < 10 || bytes > 72) { say("Password must be 10 to 72 bytes. Accented letters and symbols count as 2 to 4.", "error"); return; }
+      if (bytes < 10) { say("Use at least 10 characters.", "error"); return; }
+      if (bytes > 72) { say("That password is too long. Use up to 72 characters; accented letters and symbols count as 2 to 4.", "error"); return; }
+      if ($("setup-password").value !== $("setup-confirm").value) { say("The two passwords do not match.", "error"); return; }
       call("POST", "/api/setup", { password: $("setup-password").value }).then(function (r) {
-        result(r, "Password saved.", "Setup failed.");
+        if (!r.ok) { result(r, "", "Setup failed."); return; }
+        say("");
+        $("setup").reset();
+        try { sessionStorage.setItem(WIZ, "name"); } catch (e) { /* storage off: no wizard */ }
         refresh();
       });
     });
@@ -590,6 +627,43 @@
         refresh();
       });
     });
+
+    $("wiz-name").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var name = $("wiz-agent-name").value.trim();
+      if (!name) { $("wiz-name-error").textContent = "Please enter a name."; return; }
+      $("wiz-name-error").textContent = "";
+      $("pair-name").value = name;
+      call("POST", "/api/pair/start", { server_name: name }).then(function (r) {
+        if (!r.ok) { $("wiz-name-error").textContent = r.body.error || "Could not start connecting."; return; }
+        try { sessionStorage.setItem(WIZ, "connect"); } catch (err) { /* ignore */ }
+        renderPair(r.body);
+      });
+    });
+    $("wiz-connect-skip").addEventListener("click", function () {
+      call("POST", "/api/pair/cancel").then(function (r) {
+        if (r.ok) pairInfo = r.body;
+        setWiz("app");
+        loadPair();
+      });
+    });
+    $("wiz-app").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var name = $("wiz-app-name").value.trim();
+      var host = $("wiz-app-host").value.trim();
+      var port = parseInt($("wiz-app-port").value, 10);
+      var err = $("wiz-app-error");
+      if (!name) { err.textContent = "Please enter an app name."; return; }
+      if (!host) { err.textContent = "Please enter an address: a container name, host name or IP."; return; }
+      if (!port || port < 1 || port > 65535) { err.textContent = "Please enter a port from 1 to 65535."; return; }
+      call("POST", "/api/apps/add", { name: name, host: host, port: port }).then(function (r) {
+        if (!r.ok) { err.textContent = r.body.error || "Failed to add app."; return; }
+        say("App added: " + name + ".");
+        setWiz("");
+        refresh();
+      });
+    });
+    $("wiz-app-skip").addEventListener("click", function () { setWiz(""); refresh(); });
 
     $("add-open").addEventListener("click", function () {
       $("add-app").reset();
