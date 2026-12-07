@@ -242,6 +242,8 @@
       closeMenus(false);
       if (!open) return;
       menu.hidden = false;
+      var r = b.getBoundingClientRect();
+      menu.classList.toggle("menu-up", window.innerHeight - r.bottom < menu.offsetHeight + 12 && r.top > menu.offsetHeight + 12);
       b.setAttribute("aria-expanded", "true");
       menu.querySelector("button").focus();
     });
@@ -444,7 +446,7 @@
     }
     $("status-badge").className = "pill " + kind;
     $("status-text").textContent = text;
-    $("topbar").className = "topbar" + (pairState === "paired" ? "" : " warn");
+    $("agent-box").className = "agent-box" + (pairState === "paired" ? "" : " warn");
     $("agent-name").textContent = agentName();
     $("settings-name").textContent = agentName();
     $("disconnect-title").textContent = "Disconnect " + ((account && account.server_name) || pairInfo.server_name || "this Agent") + "?";
