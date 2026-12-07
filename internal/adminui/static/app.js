@@ -508,7 +508,7 @@
     }
     $("status-badge").className = "pill " + kind;
     $("status-text").textContent = text;
-    $("agent-box").className = "agent-box" + (pairState === "paired" ? "" : " warn");
+    $("topbar").className = "topbar" + (pairState === "paired" ? "" : " warn");
     $("agent-name").textContent = agentName();
     $("settings-name").textContent = agentName();
     $("disconnect-title").textContent = "Disconnect " + ((account && account.server_name) || pairInfo.server_name || "this Agent") + "?";

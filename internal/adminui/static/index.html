@@ -98,16 +98,6 @@
 <div class="dots dots-brand" aria-hidden="true"></div>
 <p class="lockup"><img src="/static/seawise-logo.svg" alt="Seawise.io" width="103" height="20"><span class="lockup-rule" aria-hidden="true"></span><span class="lockup-word">Agent</span></p>
 </div>
-<div class="agent-box" id="agent-box">
-<p class="agent-name" id="agent-name">This Agent</p>
-<p class="pill pill-warn" id="status-badge"><span class="pill-dot" aria-hidden="true"></span><span id="status-text">Not connected</span></p>
-<p id="pair-state" class="agent-meta" role="status" aria-live="polite"></p>
-<div class="agent-actions">
-<button id="pair-open" class="btn btn-primary btn-sm" type="button" hidden>Connect to account</button>
-<a id="account-open" class="btn btn-sm btn-account" target="_blank" rel="noopener noreferrer" hidden>Open Seawise.io<svg aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
-<button id="disconnect-open" class="btn btn-sm btn-disconnect" type="button" hidden>Disconnect</button>
-</div>
-</div>
 <nav class="nav" aria-label="Main">
 <a class="nav-link" id="nav-apps" href="#/apps">Apps<span class="nav-count" id="nav-apps-count"></span></a>
 <a class="nav-link" id="nav-activity" href="#/activity">Activity</a>
@@ -120,6 +110,18 @@
 </aside>
 
 <div class="main-col">
+<header class="topbar" id="topbar">
+<div class="topbar-info">
+<p class="agent-name" id="agent-name">This Agent</p>
+<p class="pill pill-warn" id="status-badge"><span class="pill-dot" aria-hidden="true"></span><span id="status-text">Not connected</span></p>
+<p id="pair-state" class="agent-meta" role="status" aria-live="polite"></p>
+</div>
+<div class="agent-actions">
+<button id="pair-open" class="btn btn-primary btn-sm" type="button" hidden>Connect to account</button>
+<a id="account-open" class="btn btn-sm btn-account" target="_blank" rel="noopener noreferrer" hidden>Open Seawise.io<svg aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
+<button id="disconnect-open" class="btn btn-sm btn-disconnect" type="button" hidden>Disconnect</button>
+</div>
+</header>
 
 <main class="content">
 <div id="update" class="banner banner-warn" hidden></div>
@@ -133,7 +135,7 @@
 <button id="add-open" class="btn btn-primary" type="button">+ Add app</button>
 </div>
 </div>
-<p id="paused-note" class="page-note" hidden>Nothing on this computer can be reached from Seawise.io. Your links and settings are kept, and Resume all brings back the apps that were enabled.</p>
+<p id="paused-note" class="banner banner-warn banner-icon" role="status" hidden><svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span><strong>All apps are paused.</strong> Nothing on this computer can be reached from Seawise.io. Your links and settings are kept, and Resume all brings back the apps that were enabled.</span></p>
 
 <div id="bulk-bar" class="bulk-bar" role="region" aria-label="Selected apps" hidden>
 <span id="bulk-count" class="bulk-count" aria-live="polite"></span>
