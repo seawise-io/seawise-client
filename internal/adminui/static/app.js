@@ -439,7 +439,7 @@
     ks.textContent = "";
     ks.appendChild(icon(killed ? "play" : "pause"));
     ks.appendChild(document.createTextNode(killed ? "Resume all" : "Pause all"));
-    ks.className = "btn" + (killed ? " btn-primary" : "");
+    ks.className = "btn " + (killed ? "btn-primary" : "btn-danger-outline");
     $("paused-note").hidden = !killed;
     renderTop();
     renderKill();
@@ -504,7 +504,7 @@
       if (killed) { kind = "pill-warn pill-paused"; text = "Paused"; }
       else if (tunnel && tunnel.hold_text) { text = "On hold"; }
       else if (tunnel && !tunnel.up) { kind = "pill-warn pill-busy"; text = "Reconnecting"; }
-      else { kind = "pill-ok"; text = "Online"; }
+      else { kind = "pill-ok"; text = "Connected"; }
       if (!killed && tunnel && tunnel.hold_text) meta.textContent = "On hold: " + tunnel.hold_text + ". Nothing on this computer was changed.";
       else if (account && account.user_email) {
         meta.appendChild(document.createTextNode("connected to "));
@@ -519,7 +519,7 @@
     } else if (s.error) {
       meta.textContent = s.error;
     }
-    $("status-badge").className = "pill " + kind;
+    $("status-badge").className = "pill pill-top " + kind;
     $("status-text").textContent = text;
     $("topbar").className = "topbar" + (pairState === "paired" ? "" : " warn");
     $("agent-name").textContent = agentName();

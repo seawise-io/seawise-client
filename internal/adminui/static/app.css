@@ -131,11 +131,13 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px
 .agent-meta strong { font-weight: 400; color: var(--text-2); }
 .agent-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .agent-actions .btn-sm { width: auto; }
-.btn-account { gap: 6px; text-decoration: none; }
+.btn-account { gap: 6px; text-decoration: none; border-color: rgba(9,104,255,.55); color: #5B9BFF; }
+.btn-account:hover { color: #8AB8FF; background: rgba(9,104,255,.12); }
 .btn-disconnect { color: var(--danger-text); }
 .btn-disconnect:hover { color: #FCA5A5; background: rgba(220,38,38,.08); }
 
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.pill.pill-top { height: auto; padding: 0 0 0 16px; margin-left: 4px; background: none; border-left: 1px solid var(--line); border-radius: 0; font-size: 13px; }
 .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
 .pill-ok { background: rgba(16,185,129,.12); color: var(--success-text); }
 .pill-ok .pill-dot { background: var(--success); }
