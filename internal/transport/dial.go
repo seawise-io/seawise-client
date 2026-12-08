@@ -230,7 +230,7 @@ func (s *Session) LastReceived() time.Time {
 	if s.rx == nil {
 		return time.Time{}
 	}
-	return time.Unix(0, s.rx.last.Load())
+	return s.rx.base.Add(time.Duration(s.rx.last.Load()))
 }
 
 // Close ends the session.
@@ -468,8 +468,7 @@ func (d *Dialer) handshake(ctx context.Context, s *Session, raw net.Conn, edges 
 	if d.cfg.KillSwitch != nil && d.cfg.KillSwitch() {
 		return local("kill_switch", ErrKillSwitch)
 	}
-	rx := &rxConn{Conn: carrier, now: d.cfg.Now}
-	rx.last.Store(d.cfg.Now().UnixNano())
+	rx := &rxConn{Conn: carrier, now: d.cfg.Now, base: d.cfg.Now()}
 	ycfg, _ := caps.YamuxConfig(d.cfg.MaxStreams)
 	mux, err := yamux.Client(rx, ycfg, caps.NewAgentGate(caps.AgentBudget, d.cfg.MaxStreams).NewSpan)
 	if err != nil {
@@ -528,17 +527,19 @@ func (d *Dialer) handshake(ctx context.Context, s *Session, raw net.Conn, edges 
 	return nil
 }
 
-// rxConn records when bytes arrive under yamux.
+// rxConn records when bytes arrive under yamux, as an offset from base so
+// LastReceived keeps base's monotonic reading across wall clock jumps.
 type rxConn struct {
 	net.Conn
 	now  func() time.Time
+	base time.Time
 	last atomic.Int64
 }
 
 func (c *rxConn) Read(p []byte) (int, error) {
 	n, err := c.Conn.Read(p)
 	if n > 0 {
-		c.last.Store(c.now().UnixNano())
+		c.last.Store(int64(c.now().Sub(c.base)))
 	}
 	return n, err
 }

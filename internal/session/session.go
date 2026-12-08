@@ -177,7 +177,8 @@ type live struct {
 	deadline   time.Time // RouteSet deadline before up
 	dialAt     time.Time // dial start, before the Hello carrying TimeNonce
 	drainUntil time.Time
-	lastRx     time.Time
+	lastRx     time.Time // never after the clock's now
+	rxSeen     time.Time // as the conn reported it
 }
 
 // pending is a device call waiting for its result on one session.
@@ -372,6 +373,13 @@ func later(a, b time.Time) time.Time {
 	return a
 }
 
+func earlier(a, b time.Time) time.Time {
+	if b.Before(a) {
+		return b
+	}
+	return a
+}
+
 // drain closes sessions that dials delivered after the loop stopped.
 func (m *Manager) drain() {
 	for {
@@ -521,7 +529,8 @@ func (m *Manager) becomeActive(l *live) {
 	m.active = l
 	m.relay.Store(l)
 	m.pinged = false
-	l.lastRx = l.conn.LastReceived()
+	l.rxSeen = l.conn.LastReceived()
+	l.lastRx = earlier(l.rxSeen, m.cfg.Clock.Now())
 	m.m.SetPing(l.info.PingInterval, l.info.PingTimeout)
 	m.localRetry = time.Time{}
 	m.cur.LastError, m.cur.LocalHold, m.cur.LocalHoldText = "", "", ""
@@ -1271,10 +1280,10 @@ func (m *Manager) onWake(ctx context.Context) {
 		}
 	}
 	if l := m.active; l != nil {
-		if rx := l.conn.LastReceived(); rx.After(l.lastRx) {
-			l.lastRx = rx
+		if rx := l.conn.LastReceived(); rx.After(l.rxSeen) {
+			l.rxSeen, l.lastRx = rx, earlier(rx, now)
 			m.pinged = false
-			m.step(ctx, ladder.Event{At: max(rx.Sub(m.t0).Milliseconds(), 1), Kind: ladder.EvReceived}, l)
+			m.step(ctx, ladder.Event{At: max(l.lastRx.Sub(m.t0).Milliseconds(), 1), Kind: ladder.EvReceived}, l)
 		}
 		due := l.lastRx.Add(l.info.PingInterval)
 		if m.pinged {

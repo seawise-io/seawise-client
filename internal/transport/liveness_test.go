@@ -31,6 +31,9 @@ func TestLastReceivedAdvancesOnBytes(t *testing.T) {
 			if !s.LastReceived().After(first) {
 				t.Fatal("echoed bytes did not count")
 			}
+			if lr := s.LastReceived(); lr == lr.Round(0) {
+				t.Fatal("no monotonic reading; a wall clock jump would skew liveness")
+			}
 		})
 	}
 }

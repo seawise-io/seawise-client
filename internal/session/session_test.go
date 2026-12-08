@@ -176,6 +176,15 @@ func TestPongKeepsSession(t *testing.T) {
 	}
 }
 
+func TestReceiveTimeAheadOfClockStillPings(t *testing.T) {
+	h := newHarness(t)
+	c := h.up(h.dial())
+	c.setRx(h.clock.Now().Add(3 * time.Hour))
+	h.advance(20 * time.Second)
+	h.advance(20 * time.Second)
+	c.expect(t, "Ping", isPing)
+}
+
 func TestSessionLossRedialsAtOnce(t *testing.T) {
 	h := newHarness(t)
 	c := h.up(h.dial())
