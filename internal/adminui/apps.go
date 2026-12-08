@@ -31,6 +31,7 @@ type appRow struct {
 	ID              string `json:"id"`
 	// RemovedFromAccount: deleted on the website, kept here turned off.
 	RemovedFromAccount bool `json:"removed_from_account,omitempty"`
+	AccountOff         bool `json:"account_off,omitempty"`
 }
 
 func rowOf(t store.Target) appRow {
@@ -46,7 +47,7 @@ func rowOf(t store.Target) appRow {
 	}
 	return appRow{LocalID: t.LocalID, Name: t.Name, Host: t.Host, Port: t.Port, IconURL: t.IconURL,
 		ServerServiceID: t.ServerServiceID, Subdomain: t.Subdomain, Status: status, ID: t.ServerServiceID,
-		RemovedFromAccount: t.RemovedFromAccount, URL: url}
+		RemovedFromAccount: t.RemovedFromAccount, AccountOff: t.AccountOff, URL: url}
 }
 
 func (s *Server) handleAppList(w http.ResponseWriter, r *http.Request) {

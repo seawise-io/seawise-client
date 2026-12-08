@@ -100,8 +100,8 @@ func TestPairStartErrors(t *testing.T) {
 		code int
 		msg  string
 	}{
-		{pair.ErrPaired, http.StatusConflict, "This client is already paired"},
-		{pair.ErrInvalidName, http.StatusBadRequest, "Invalid server name (must be 1-100 characters)"},
+		{pair.ErrPaired, http.StatusConflict, "This Agent is already connected"},
+		{pair.ErrInvalidName, http.StatusBadRequest, "Use a name of 1 to 100 characters"},
 		{&pair.Error{Text: "Pairing is paused."}, http.StatusBadGateway, "Pairing is paused."},
 		{errors.New("secret detail"), http.StatusInternalServerError, "Could not start pairing"},
 	}

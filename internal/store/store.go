@@ -94,6 +94,9 @@ type Target struct {
 	// RemovedFromAccount marks an app deleted on the website; it stays here
 	// turned off until the owner turns it on again or deletes it.
 	RemovedFromAccount bool `json:"removed_from_account,omitempty"`
+	// AccountOff marks an app turned off on the website; it turns back on
+	// when the website turns it on.
+	AccountOff bool `json:"account_off,omitempty"`
 }
 
 // Grants a target can hold; see internal/targetpolicy.

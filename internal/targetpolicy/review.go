@@ -86,6 +86,8 @@ func BuildReview(ctx context.Context, targets []store.Target, resolve Resolver, 
 var (
 	ErrNotFound = errors.New("target not found")
 	ErrNoAction = errors.New("nothing to do for this target")
+	// ErrAccountOff: the app is turned off on the website.
+	ErrAccountOff = errors.New("turned off on Seawise.io")
 )
 
 func find(st *store.State, localID string) *store.Target {
@@ -106,6 +108,7 @@ func Disable(st *store.State, localID string) error {
 	}
 	t.Disabled = true
 	t.ServerDisableRequestedAt = nil
+	t.AccountOff = false
 	return nil
 }
 
@@ -113,6 +116,9 @@ func Enable(st *store.State, localID string) error {
 	t := find(st, localID)
 	if t == nil {
 		return ErrNotFound
+	}
+	if t.AccountOff {
+		return ErrAccountOff
 	}
 	t.Disabled, t.RemovedFromAccount = false, false
 	return nil
@@ -127,7 +133,11 @@ func AcceptServerDisable(st *store.State, localID string) error {
 	if t.ServerDisableRequestedAt == nil {
 		return ErrNoAction
 	}
-	return Disable(st, localID)
+	if err := Disable(st, localID); err != nil {
+		return err
+	}
+	t.AccountOff = true
+	return nil
 }
 
 // DismissServerDisable keeps the app running and drops the request.

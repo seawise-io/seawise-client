@@ -41,22 +41,22 @@ const (
 )
 
 // reconnectText ends every hold that only the server side can clear.
-const reconnectText = "This server needs to be connected again. See the server's page on Seawise.io."
+const reconnectText = "This Agent needs to be connected again. See its page on Seawise.io."
 
 var holdText = map[string]string{
-	store.HoldInvalidToken:    "The server did not accept this server's 1.x token. " + reconnectText,
-	store.HoldAlreadyEnrolled: "Another device key is already enrolled for this server, for example a copy of this data directory. " + reconnectText,
-	store.HoldBadKey:          "The server refused this device key because it was registered before. " + reconnectText,
-	store.HoldRepairRequired:  "The server asks for this server to be connected again. " + reconnectText,
-	store.HoldInvalidRequest:  "The server refused the enrolment request.",
-	store.HoldIdentity:        "The server named another server or key for this device key.",
+	store.HoldInvalidToken:    "Seawise.io did not accept this Agent's 1.x token. " + reconnectText,
+	store.HoldAlreadyEnrolled: "Another device key is already enrolled for this Agent, for example a copy of this data folder. " + reconnectText,
+	store.HoldBadKey:          "Seawise.io refused this device key because it was registered before. " + reconnectText,
+	store.HoldRepairRequired:  "Seawise.io asks for this Agent to be connected again. " + reconnectText,
+	store.HoldInvalidRequest:  "Seawise.io refused the enrolment request.",
+	store.HoldIdentity:        "Seawise.io named another Agent or key for this device key.",
 	store.HoldKeyRevoked:      "This device key was revoked. " + reconnectText,
-	store.HoldNotEnrolled:     "The server refused to finish the switch: this key was not enrolled from the 1.x token.",
-	store.HoldSwitchRefused:   "The server refused to finish the switch.",
+	store.HoldNotEnrolled:     "Seawise.io refused to finish the switch: this key was not enrolled from the 1.x token.",
+	store.HoldSwitchRefused:   "Seawise.io refused to finish the switch.",
 	store.HoldTokenUnusable:   "The stored 1.x token is not in the expected format. " + reconnectText,
-	store.HoldServerID:        "The stored server id is not valid. " + reconnectText,
+	store.HoldServerID:        "The stored Agent id is not valid. " + reconnectText,
 	store.HoldKeyLost:         "The enrolled device key is missing or was replaced. " + reconnectText,
-	store.HoldKeyUnknown:      "The server enrolled this device key but then did not accept it, several times. " + reconnectText,
+	store.HoldKeyUnknown:      "Seawise.io enrolled this device key but then did not accept it, several times. " + reconnectText,
 	store.HoldInsecureOrigin:  "The API address is not an https address; the 1.x token is only sent over verified TLS.",
 }
 

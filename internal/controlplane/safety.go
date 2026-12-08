@@ -79,6 +79,7 @@ const (
 	NoticeDisablePending  NoticeKind = "disable_pending"
 	NoticeDisableCap      NoticeKind = "disable_cap"
 	NoticeDisabled        NoticeKind = "disabled_by_server"
+	NoticeEnabled         NoticeKind = "enabled_by_server"
 )
 
 type Notice struct {
@@ -131,8 +132,17 @@ func (p Plan) Apply(st *store.State, now time.Time, perDay int) (bool, []Notice)
 		}
 	}
 	for _, id := range p.ClearRequest {
-		if t := byID[id]; t != nil && t.ServerDisableRequestedAt != nil {
+		t := byID[id]
+		if t == nil {
+			continue
+		}
+		if t.ServerDisableRequestedAt != nil {
 			t.ServerDisableRequestedAt = nil
+			changed = true
+		}
+		if t.AccountOff {
+			t.AccountOff, t.Disabled = false, false
+			notices = append(notices, Notice{Kind: NoticeEnabled, LocalID: t.LocalID})
 			changed = true
 		}
 	}
@@ -253,10 +263,10 @@ func PlanServices(local []store.Target, remote []Service, dt *DisableTracker, no
 		}
 		if s.Status == "disabled" {
 			disabledNow[s.ID] = true
-			if !t.Disabled && t.ServerDisableRequestedAt == nil {
+			if !t.Disabled && t.ServerDisableRequestedAt == nil && !t.AccountOff {
 				candidates = append(candidates, t.LocalID)
 			}
-		} else if t.ServerDisableRequestedAt != nil {
+		} else if t.ServerDisableRequestedAt != nil || t.AccountOff {
 			plan.ClearRequest = append(plan.ClearRequest, t.LocalID)
 		}
 	}

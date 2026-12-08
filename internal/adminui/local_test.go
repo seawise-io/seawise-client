@@ -203,6 +203,8 @@ func TestAccessLogFilters(t *testing.T) {
 	l.Record(accesslog.Entry{Time: t0, App: "a", Peer: "203.0.113.9:1", Target: "192.168.1.5:8096", Result: accesslog.ResultOK})
 	l.Record(accesslog.Entry{Time: now.Add(-2 * time.Hour), App: "b", Peer: "198.51.100.7:1", Target: "192.168.1.6:8989", Result: accesslog.ResultRefused})
 	l.Record(accesslog.Entry{Time: now.Add(-time.Minute), App: "a", Peer: "198.51.100.7:2", Target: "192.168.1.5:8096", Result: accesslog.ResultOK})
+	// A long visit that started before the last hour and just ended.
+	l.Record(accesslog.Entry{Time: now.Add(-90 * time.Minute), DurationMS: (89 * time.Minute).Milliseconds(), App: "b", Peer: "192.0.2.4:3", Target: "192.168.1.6:8989", Result: accesslog.ResultOK})
 	l.Flush()
 	h.s.cfg.AccessLog = l
 	count := func(q string) int {
@@ -218,9 +220,9 @@ func TestAccessLogFilters(t *testing.T) {
 		return len(page.Entries)
 	}
 	for q, want := range map[string]int{
-		"": 3, "?app=a": 2, "?result=refused": 1, "?period=1h": 1, "?period=24h": 2, "?period=7d": 3,
-		"?q=jelly": 2, "?q=SONARR": 1, "?q=198.51.100.7": 2, "?q=8989": 1, "?q=nothing": 0,
-		"?app=a&period=24h": 1, "?app=b&result=ok": 0,
+		"": 4, "?app=a": 2, "?result=refused": 1, "?period=1h": 2, "?period=24h": 3, "?period=7d": 4,
+		"?q=jelly": 2, "?q=SONARR": 2, "?q=198.51.100.7": 2, "?q=8989": 2, "?q=nothing": 0,
+		"?app=a&period=24h": 1, "?app=b&result=ok": 1, "?q=" + strings.Repeat("%C3%A9", 100): 0,
 	} {
 		if got := count(q); got != want {
 			t.Errorf("%s: %d entries, want %d", q, got, want)

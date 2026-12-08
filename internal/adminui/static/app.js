@@ -261,7 +261,14 @@
     });
   }
   // bulk runs one request per app, one after another, then reports once.
+  var bulkBusy = false;
+  function setBulkBusy(on) {
+    bulkBusy = on;
+    ["bulk-on", "bulk-off", "bulk-delete", "bulk-clear"].forEach(function (id) { $(id).disabled = on; });
+  }
   function bulk(ids, send, done, verb) {
+    if (bulkBusy || !ids.length) return;
+    setBulkBusy(true);
     var failed = 0;
     ids.reduce(function (p, id) {
       return p.then(function () { return send(id).then(function (r) { if (r.ok) delete selected[id]; else failed++; }); });
@@ -269,6 +276,7 @@
       var n = ids.length - failed;
       if (failed) say(failed + " of " + ids.length + " apps could not be " + verb + ".", "error");
       else say(done + " " + n + (n === 1 ? " app." : " apps."));
+      setBulkBusy(false);
       loadApps();
     });
   }
@@ -286,6 +294,9 @@
   }
   function renderAppFilter() {
     var sel = $("access-app");
+    var sig = apps.map(function (a) { return a.local_id + "=" + a.name; }).join("|");
+    if (sel.dataset.sig === sig) return;
+    sel.dataset.sig = sig;
     var keep = sel.value;
     while (sel.options.length > 1) sel.remove(1);
     apps.slice().sort(function (x, y) { return sortValue(x, "name").localeCompare(sortValue(y, "name")); }).forEach(function (a) {
@@ -340,7 +351,9 @@
       main.appendChild(el("span", "app-name", name));
       main.appendChild(el("span", "app-addr", where));
       var reasons = (rv.reasons || []).filter(function (r) { return r !== "this machine"; });
-      var note = rv.refused ? "Connections refused: " + rv.refused : reasons.length && !off ? reasonText(reasons) : "";
+      var note = a.account_off ? "Turned off on Seawise.io. Turn it on there to use it again."
+        : a.removed_from_account ? "Removed from your Seawise.io account. Turn it on to add it back."
+        : rv.refused ? "Connections refused: " + rv.refused : reasons.length && !off ? reasonText(reasons) : "";
       if (note) {
         main.appendChild(el("span", "app-note" + (rv.refused ? " bad" : ""), note));
         li.className += " is-warn";
@@ -546,7 +559,9 @@
     tr.appendChild(td);
     return td;
   }
+  var accessSeq = 0;
   function loadAccess(cursor) {
+    var seq = ++accessSeq;
     var q = "?limit=50" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
     var filtered = false;
     [["q", "access-q"], ["app", "access-app"], ["result", "access-result"], ["period", "access-period"]].forEach(function (f) {
@@ -555,13 +570,16 @@
     });
     $("access-clear").hidden = !filtered;
     call("GET", "/api/access-log" + q).then(function (r) {
+      if (seq !== accessSeq) return;
       var tbody = $("access-rows");
       tbody.textContent = "";
       var empty = $("access-empty");
       if (!r.ok) { empty.textContent = "Activity is not available right now."; empty.hidden = false; return; }
       var entries = r.body.entries || [];
-      empty.textContent = filtered ? "No visits match these filters." : "No visits yet.";
-      empty.hidden = entries.length > 0 || !!cursor;
+      var more = !!r.body.next;
+      empty.textContent = more ? "No matching visits here. Use Older to look further back."
+        : cursor ? "No older visits." : filtered ? "No visits match these filters." : "No visits yet.";
+      empty.hidden = entries.length > 0;
       entries.forEach(function (e) {
         var tr = document.createElement("tr");
         cell(tr, fmtTime(e.time), "t-time");
@@ -696,7 +714,7 @@
     });
     $("bulk-delete").addEventListener("click", function () {
       var ids = selectedIds();
-      if (!ids.length) return;
+      if (!ids.length || bulkBusy) return;
       var one = ids.length === 1 && apps.filter(function (a) { return a.local_id === ids[0]; })[0];
       pendingDelete = { ids: ids, name: one ? one.name || one.host + ":" + one.port : ids.length + " apps", from: $("apps-heading") };
       $("delete-title").textContent = ids.length === 1 ? "Delete 1 app?" : "Delete " + ids.length + " apps?";
@@ -865,14 +883,17 @@
       });
     });
     $("access-newest").addEventListener("click", function () { loadAccess(""); });
-    ["access-app", "access-result", "access-period"].forEach(function (id) { $(id).addEventListener("change", function () { loadAccess(""); }); });
     var searchTimer = 0;
+    ["access-app", "access-result", "access-period"].forEach(function (id) { $(id).addEventListener("change", function () { clearTimeout(searchTimer); loadAccess(""); }); });
     $("access-q").addEventListener("input", function () {
       clearTimeout(searchTimer);
+      accessCursor = "";
+      $("access-older").disabled = true;
       searchTimer = setTimeout(function () { loadAccess(""); }, 300);
     });
     $("access-clear").addEventListener("click", function () {
       ["access-q", "access-app", "access-result", "access-period"].forEach(function (id) { $(id).value = ""; });
+      clearTimeout(searchTimer);
       loadAccess("");
       $("access-q").focus();
     });

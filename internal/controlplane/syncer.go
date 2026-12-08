@@ -293,16 +293,22 @@ func (s *Syncer) syncList(ctx context.Context, serverID string, now time.Time) {
 			s.log.Warn("service list ignored in part", "notice", n.Kind, "count", n.Count)
 		}
 	}
-	var off []string
+	var off, on []string
 	for _, n := range plan.Notices {
-		if n.Kind == NoticeDisabled {
+		switch n.Kind {
+		case NoticeDisabled:
 			off = append(off, n.LocalID)
+		case NoticeEnabled:
+			on = append(on, n.LocalID)
 		}
 	}
 	if len(off) > 0 {
 		s.log.Warn("apps turned off at the server's request", "local_ids", off)
 	}
-	if changed && (len(plan.FillSubdomain) > 0 || len(plan.ServerPublic) > 0 || len(off) > 0) {
+	if len(on) > 0 {
+		s.log.Info("apps turned on at the server's request", "local_ids", on)
+	}
+	if changed && (len(plan.FillSubdomain) > 0 || len(plan.ServerPublic) > 0 || len(off) > 0 || len(on) > 0) {
 		_ = s.cfg.Agent.Reconcile(ctx)
 	}
 }

@@ -51,8 +51,8 @@ func TestDisconnectAnswers(t *testing.T) {
 		body string
 	}{
 		{Disconnected{Told: false}, nil, http.StatusOK, `{"told":false}`},
-		{Disconnected{}, ErrNotPaired, http.StatusConflict, "This client is not paired"},
-		{Disconnected{}, errors.New("disk full"), http.StatusInternalServerError, "Could not disconnect this client"},
+		{Disconnected{}, ErrNotPaired, http.StatusConflict, "This Agent is not connected to an account"},
+		{Disconnected{}, errors.New("disk full"), http.StatusInternalServerError, "Could not disconnect this Agent"},
 	} {
 		h.s.cfg.Disconnect = func(context.Context) (Disconnected, error) { return c.d, c.err }
 		w := h.do("POST", "/api/disconnect", "", true)

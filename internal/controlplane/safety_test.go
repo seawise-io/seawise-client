@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -192,12 +193,41 @@ func TestServerDisableIsAccepted(t *testing.T) {
 	if len(st.ServerDisableLog) != 1 {
 		t.Fatalf("duplicate request logged: %v", st.ServerDisableLog)
 	}
-	// The owner can turn it back on; it stays on until the server asks again.
-	if err := targetpolicy.Enable(&st, "a"); err != nil {
-		t.Fatal(err)
+	// While it is off on the website the local switch cannot turn it on.
+	if err := targetpolicy.Enable(&st, "a"); !errors.Is(err, targetpolicy.ErrAccountOff) || !st.Targets[0].Disabled {
+		t.Fatalf("enabled while off on the website: %v %+v", err, st.Targets[0])
 	}
-	if changed, _ := (Plan{}).Apply(&st, t0.Add(2*time.Minute), DefaultServerDisablesPerDay); changed || st.Targets[0].Disabled {
-		t.Fatal("app turned off again without a new request")
+}
+
+// An app turned off on the website is followed once, and turns back on with it.
+func TestAccountOffFollowsWebsite(t *testing.T) {
+	st := store.State{Targets: []store.Target{target("a", sidA, "10.0.0.2", 80, "calm-otter")}}
+	off := []Service{{ID: sidA, Name: "a", Host: "10.0.0.2", Port: 80, Subdomain: "calm-otter", Status: "disabled"}}
+	on := []Service{{ID: sidA, Name: "a", Host: "10.0.0.2", Port: 80, Subdomain: "calm-otter", Status: "online"}}
+	dt := &DisableTracker{}
+	PlanServices(st.Targets, off, dt, t0)
+	PlanServices(st.Targets, off, dt, t0.Add(21*time.Minute)).Apply(&st, t0.Add(21*time.Minute), DefaultServerDisablesPerDay)
+	if a := st.Targets[0]; !a.Disabled || !a.AccountOff {
+		t.Fatalf("not followed: %+v", a)
+	}
+	for i := 0; i < 5; i++ {
+		now := t0.Add(time.Duration(30+i) * time.Minute)
+		if p := PlanServices(st.Targets, off, dt, now); len(p.RequestDisable) != 0 {
+			t.Fatalf("requested again while already off: %+v", p)
+		}
+	}
+	if len(st.ServerDisableLog) != 1 {
+		t.Fatalf("cap counted more than once: %v", st.ServerDisableLog)
+	}
+	now := t0.Add(time.Hour)
+	changed, notices := PlanServices(st.Targets, on, dt, now).Apply(&st, now, DefaultServerDisablesPerDay)
+	if a := st.Targets[0]; !changed || a.Disabled || a.AccountOff || kinds(Plan{Notices: notices})[NoticeEnabled] != 1 {
+		t.Fatalf("not turned back on with the website: %+v %v", a, notices)
+	}
+	// Turned off locally, it stays off when the website reports it on.
+	_ = targetpolicy.Disable(&st, "a")
+	if changed, _ := PlanServices(st.Targets, on, dt, now).Apply(&st, now, DefaultServerDisablesPerDay); changed || !st.Targets[0].Disabled {
+		t.Fatalf("local turn-off undone: %+v", st.Targets[0])
 	}
 }
 

@@ -17,7 +17,7 @@ type Pairing interface {
 
 func (s *Server) handlePairStatus(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Pairing == nil {
-		errJSON(w, http.StatusServiceUnavailable, "Pairing is unavailable on this client: the device keystore could not be opened")
+		errJSON(w, http.StatusServiceUnavailable, "Connecting is unavailable on this Agent: its device key store could not be opened")
 		return
 	}
 	writeJSON(w, http.StatusOK, s.cfg.Pairing.Status())
@@ -25,7 +25,7 @@ func (s *Server) handlePairStatus(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handlePairStart(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Pairing == nil {
-		errJSON(w, http.StatusServiceUnavailable, "Pairing is unavailable on this client: the device keystore could not be opened")
+		errJSON(w, http.StatusServiceUnavailable, "Connecting is unavailable on this Agent: its device key store could not be opened")
 		return
 	}
 	var req struct {
@@ -41,9 +41,9 @@ func (s *Server) handlePairStart(w http.ResponseWriter, r *http.Request) {
 	case err == nil:
 		writeJSON(w, http.StatusOK, st)
 	case errors.Is(err, pair.ErrPaired):
-		errJSON(w, http.StatusConflict, "This client is already paired")
+		errJSON(w, http.StatusConflict, "This Agent is already connected")
 	case errors.Is(err, pair.ErrInvalidName):
-		errJSON(w, http.StatusBadRequest, "Invalid server name (must be 1-100 characters)")
+		errJSON(w, http.StatusBadRequest, "Use a name of 1 to 100 characters")
 	case errors.As(err, &pe):
 		errJSON(w, http.StatusBadGateway, pe.Text)
 	default:
@@ -54,7 +54,7 @@ func (s *Server) handlePairStart(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handlePairCancel(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Pairing == nil {
-		errJSON(w, http.StatusServiceUnavailable, "Pairing is unavailable on this client: the device keystore could not be opened")
+		errJSON(w, http.StatusServiceUnavailable, "Connecting is unavailable on this Agent: its device key store could not be opened")
 		return
 	}
 	s.cfg.Pairing.Cancel()

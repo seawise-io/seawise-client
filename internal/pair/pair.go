@@ -41,8 +41,8 @@ const (
 )
 
 var (
-	ErrPaired      = errors.New("this client is already paired")
-	ErrInvalidName = errors.New("server name must be 1 to 100 characters without control characters")
+	ErrPaired      = errors.New("this Agent is already connected")
+	ErrInvalidName = errors.New("name must be 1 to 100 characters without control characters")
 )
 
 // Error is a refusal or failure whose text may be shown as is.

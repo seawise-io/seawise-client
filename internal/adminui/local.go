@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/seawise/client/internal/accesslog"
 )
@@ -75,7 +76,8 @@ const maxAccessQuery = 100
 // recent period and a case-insensitive search over the app's name, its
 // address and the visitor's address. Empty values match everything.
 func (s *Server) accessFilter(app, result, period, query string, names map[string]string) (func(accesslog.Entry) accesslog.Verdict, bool) {
-	if len(app) > 64 || (result != "" && !accessResults[result]) || len(query) > maxAccessQuery {
+	query = strings.TrimSpace(query)
+	if len(app) > 64 || (result != "" && !accessResults[result]) || utf8.RuneCountInString(query) > maxAccessQuery {
 		return nil, false
 	}
 	var since time.Time
@@ -86,12 +88,13 @@ func (s *Server) accessFilter(app, result, period, query string, names map[strin
 		}
 		since = s.cfg.Now().Add(-d)
 	}
-	query = strings.ToLower(strings.TrimSpace(query))
+	query = strings.ToLower(query)
 	if app == "" && result == "" && since.IsZero() && query == "" {
 		return nil, true
 	}
 	return func(e accesslog.Entry) accesslog.Verdict {
-		if !since.IsZero() && e.Time.Before(since) {
+		// Entries are written when a visit ends, so the end time orders the log.
+		if !since.IsZero() && e.Time.Add(time.Duration(e.DurationMS)*time.Millisecond).Before(since) {
 			return accesslog.Stop
 		}
 		if (app != "" && e.App != app) || (result != "" && e.Result != result) {

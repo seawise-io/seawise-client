@@ -65,6 +65,9 @@ func (s *Server) handleReviewAction(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, targetpolicy.ErrNotFound):
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "app not found"})
 			return
+		case errors.Is(err, targetpolicy.ErrAccountOff):
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "This app is turned off on Seawise.io. Turn it on there."})
+			return
 		case errors.Is(err, targetpolicy.ErrNoAction):
 			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 			return
