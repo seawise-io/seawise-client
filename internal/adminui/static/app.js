@@ -611,7 +611,7 @@
   }
   function renderWizard() {
     var step = wizStep();
-    if (step === "connect" && pairState === "paired") step = "app";
+    if ((step === "name" || step === "connect") && pairState === "paired") step = "app";
     if (step !== wizStep()) { try { sessionStorage.setItem(WIZ, step); } catch (e) { /* ignore */ } }
     ["name", "connect", "app"].forEach(function (k) { $("wiz-" + k).hidden = k !== step; });
     if (step === "connect") {
