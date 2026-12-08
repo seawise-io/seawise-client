@@ -126,7 +126,7 @@ func New(cfg Config) (*Enroller, error) {
 		cfg.Logger = slog.Default()
 	}
 	if cfg.Jitter == nil {
-		cfg.Jitter = func() float64 { return 0.8 + 0.4*rand.Float64() }
+		cfg.Jitter = func() float64 { return 0.8 + 0.4*rand.Float64() } // #nosec G404 -- backoff jitter; not a secret
 	}
 	c := cfg.Caller
 	if c == nil {

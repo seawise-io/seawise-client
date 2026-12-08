@@ -20,7 +20,7 @@ func readTCPInfo(c net.Conn) (Sample, bool) {
 	var info *unix.TCPInfo
 	var gerr error
 	if err := raw.Control(func(fd uintptr) {
-		info, gerr = unix.GetsockoptTCPInfo(int(fd), unix.IPPROTO_TCP, unix.TCP_INFO)
+		info, gerr = unix.GetsockoptTCPInfo(int(fd), unix.IPPROTO_TCP, unix.TCP_INFO) // #nosec G115 -- a socket descriptor
 	}); err != nil || gerr != nil {
 		return Sample{}, false
 	}

@@ -388,7 +388,7 @@ func (e *Edge) handle(c net.Conn) {
 			e.countCall("stream0:" + dc.GetMethod().String())
 			e.event(Event{Kind: "call", Conn: s.ID, Carriage: s.Carriage, Detail: fmt.Sprintf("%s %d", dc.GetMethod(), status)})
 			_ = s.send(&pb.ControlMessage{Body: &pb.ControlMessage_DeviceResult{DeviceResult: &pb.DeviceResult{
-				CallId: dc.GetCallId(), Class: pb.ResultClass_DONE, HttpStatus: uint32(status), Body: out, DpopNonce: newNonce()}}}) //nolint:gosec // G115: an HTTP status
+				CallId: dc.GetCallId(), Class: pb.ResultClass_DONE, HttpStatus: uint32(status), Body: out, DpopNonce: newNonce()}}}) // #nosec G115 -- an HTTP status
 		case *pb.ControlMessage_RouteSetAck:
 			s.m.mark("routeset_ack")
 		default:

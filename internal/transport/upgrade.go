@@ -2,7 +2,7 @@ package transport
 
 import (
 	"bytes"
-	"crypto/sha1" //nolint:gosec // G505: RFC 6455 fixes SHA-1 for the accept value
+	"crypto/sha1" // #nosec G505 -- RFC 6455 fixes SHA-1 for the accept value
 	"encoding/base64"
 	"errors"
 	"io"
@@ -31,7 +31,7 @@ func upgradeRequest(name, key string) []byte {
 }
 
 func acceptValue(key string) string {
-	h := sha1.Sum([]byte(key + wsGUID)) //nolint:gosec // G401: RFC 6455
+	h := sha1.Sum([]byte(key + wsGUID)) // #nosec G401 -- RFC 6455
 	return base64.StdEncoding.EncodeToString(h[:])
 }
 

@@ -8,7 +8,7 @@ import (
 	"github.com/seawise/client/internal/devicecall"
 )
 
-const frpTokenHeader = "X-FRP-Token"
+const frpTokenHeader = "X-FRP-Token" // #nosec G101 -- a header name
 
 // do sends one device call; the 1.x token goes only on the enrol call.
 func (e *Enroller) do(ctx context.Context, key crypto.Signer, origin, method, path string, body []byte, token string) (devicecall.Answer, error) {

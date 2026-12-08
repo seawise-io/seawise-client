@@ -23,7 +23,7 @@ func watchNetlink(ctx context.Context, ch chan<- struct{}, log *slog.Logger) boo
 		log.Info("netlink unavailable; polling interfaces for network changes", "error", err)
 		return false
 	}
-	f := os.NewFile(uintptr(fd), "netlink")
+	f := os.NewFile(uintptr(fd), "netlink") // #nosec G115 -- a socket descriptor
 	context.AfterFunc(ctx, func() { _ = f.Close() })
 	go func() {
 		buf := make([]byte, 16<<10)

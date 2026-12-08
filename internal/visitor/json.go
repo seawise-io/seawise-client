@@ -252,7 +252,7 @@ func (p *jsonParser) str() (string, error) {
 			}
 		}
 		if isSurrogate(r, 0xd800) || isSurrogate(r, 0xdc00) {
-			out = append(out, byte(0xe0|r>>12), byte(0x80|(r>>6)&0x3f), byte(0x80|r&0x3f)) //nolint:gosec // r is a surrogate
+			out = append(out, byte(0xe0|r>>12), byte(0x80|(r>>6)&0x3f), byte(0x80|r&0x3f)) // #nosec G115 -- r is a surrogate, below 0x10000
 			continue
 		}
 		out = utf8.AppendRune(out, r)

@@ -29,7 +29,7 @@ func UpdateRepo(repo, tdir, repoURL string, keys Keys, ca *CA, now time.Time) er
 		nil, now, tufrepo.DefaultTargetsExpiry); err != nil {
 		return err
 	}
-	root, err := os.ReadFile(filepath.Join(repo, "metadata", "1.root.json"))
+	root, err := os.ReadFile(filepath.Join(repo, "metadata", "1.root.json")) // #nosec G304 -- fixed name under the test repository folder
 	if err != nil {
 		return err
 	}

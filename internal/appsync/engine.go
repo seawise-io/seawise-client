@@ -166,7 +166,7 @@ func New(cfg Config) (*Engine, error) {
 		cfg.Now = time.Now
 	}
 	if cfg.Rand == nil {
-		cfg.Rand = func(d time.Duration) time.Duration { return d/2 + rand.N(d/2+1) }
+		cfg.Rand = func(d time.Duration) time.Duration { return d/2 + rand.N(d/2+1) } // #nosec G404 -- backoff jitter; not a secret
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()

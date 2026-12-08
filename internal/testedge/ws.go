@@ -3,7 +3,7 @@ package testedge
 import (
 	"bufio"
 	"bytes"
-	"crypto/sha1" //nolint:gosec // G505: RFC 6455 fixes SHA-1 for the accept value
+	"crypto/sha1" // #nosec G505 -- RFC 6455 fixes SHA-1 for the accept value
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
@@ -21,7 +21,7 @@ const (
 )
 
 func acceptValue(key string) string {
-	h := sha1.Sum([]byte(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")) //nolint:gosec // G401: RFC 6455
+	h := sha1.Sum([]byte(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")) // #nosec G401 -- RFC 6455
 	return base64.StdEncoding.EncodeToString(h[:])
 }
 
@@ -107,7 +107,7 @@ func (s *serverWS) WriteBinary(p []byte) error {
 		hdr = append(hdr, byte(n))
 	case n < 1<<16:
 		hdr = append(hdr, 126)
-		hdr = binary.BigEndian.AppendUint16(hdr, uint16(n)) //nolint:gosec // G115: checked above
+		hdr = binary.BigEndian.AppendUint16(hdr, uint16(n)) // #nosec G115 -- checked above
 	default:
 		hdr = append(hdr, 127)
 		hdr = binary.BigEndian.AppendUint64(hdr, uint64(n))

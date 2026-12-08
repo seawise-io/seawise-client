@@ -204,7 +204,7 @@ func (m *message) Read(p []byte) (int, error) {
 		}
 		if f.remain > 0 {
 			n, err := f.br.Read(p[:min(uint64(len(p)), f.remain)])
-			f.remain -= uint64(n) //nolint:gosec // G115: n <= len(p)
+			f.remain -= uint64(n) // #nosec G115 -- n <= len(p)
 			if err != nil {
 				return n, f.ioFail(unexpectedEOF(err))
 			}
@@ -245,7 +245,7 @@ func (f *frames) writeLocked(op byte, p []byte) error {
 		hdr = append(hdr, 0x80|byte(n))
 	case n < 1<<16:
 		hdr = append(hdr, 0x80|126)
-		hdr = binary.BigEndian.AppendUint16(hdr, uint16(n)) //nolint:gosec // G115: n < 65536
+		hdr = binary.BigEndian.AppendUint16(hdr, uint16(n)) // #nosec G115 -- n < 65536
 	default:
 		hdr = append(hdr, 0x80|127)
 		hdr = binary.BigEndian.AppendUint64(hdr, uint64(n))

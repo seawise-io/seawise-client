@@ -395,7 +395,7 @@ func (s *Server) serveFile(w http.ResponseWriter, name, ct string) {
 		return
 	}
 	w.Header().Set("Content-Type", ct)
-	_, _ = w.Write(b)
+	_, _ = w.Write(b) // #nosec G705 -- an embedded asset picked from a fixed list
 }
 
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {

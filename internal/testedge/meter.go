@@ -25,7 +25,7 @@ type Sample struct {
 
 // Wire is the bytes on the wire between two samples.
 func Wire(a, b Sample) int64 {
-	return int64(b.Sent-a.Sent+b.Recv-a.Recv) + TCPHeader*int64(b.SegsIn-a.SegsIn+b.SegsOut-a.SegsOut)
+	return int64(b.Sent-a.Sent+b.Recv-a.Recv) + TCPHeader*int64(b.SegsIn-a.SegsIn+b.SegsOut-a.SegsOut) // #nosec G115 -- deltas of one test connection's counters
 }
 
 // Mark is a stream 0 message the edge decoded or sent.
@@ -158,7 +158,7 @@ func Bursts(samples []Sample, marks []Mark, from, to time.Time, gap time.Duratio
 			break
 		}
 		b := Wire(*prev, *s)
-		segs := int64(s.SegsIn - prev.SegsIn + s.SegsOut - prev.SegsOut)
+		segs := int64(s.SegsIn - prev.SegsIn + s.SegsOut - prev.SegsOut) // #nosec G115 -- deltas of one test connection's counters
 		if n := len(out); n > 0 && s.At.Sub(out[n-1].End) < gap {
 			out[n-1].End = s.At
 			out[n-1].Bytes += b

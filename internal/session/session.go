@@ -266,7 +266,7 @@ func cryptoRand(n int64) int64 {
 	}
 	var b [8]byte
 	_, _ = rand.Read(b[:])
-	return int64(binary.LittleEndian.Uint64(b[:]) % uint64(n)) //nolint:gosec // G115: n > 1, result < n
+	return int64(binary.LittleEndian.Uint64(b[:]) % uint64(n)) // #nosec G115 -- n > 1, result < n
 }
 
 // Status returns the last published status.
@@ -850,7 +850,7 @@ func (m *Manager) routeSet(ctx context.Context, l *live, rs *pb.RouteSet) {
 	l.ends.Push(removedApps(l.routes, set)...)
 	l.routeVer, l.routes = set.Version, set
 	l.applied.Store(set)
-	if err := l.conn.Send(&pb.ControlMessage{Body: &pb.ControlMessage_RouteSetAck{RouteSetAck: &pb.RouteSetAck{Version: uint64(set.Version)}}}); err != nil { //nolint:gosec // G115: a verified safe integer
+	if err := l.conn.Send(&pb.ControlMessage{Body: &pb.ControlMessage_RouteSetAck{RouteSetAck: &pb.RouteSetAck{Version: uint64(set.Version)}}}); err != nil { // #nosec G115 -- a verified safe integer
 		m.fail(ctx, l, "routeset_ack")
 		return
 	}
