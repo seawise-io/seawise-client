@@ -14,7 +14,7 @@
 ARG BUILDPLATFORM=linux/amd64
 
 # Build stage: pinned by digest; bump with go.mod's toolchain version
-FROM --platform=$BUILDPLATFORM golang:1.26.9-alpine@sha256:cdfd4fe2da6b225d8b40c6b7a105736e548e83ff56d5d8f9394446eeb5eb84e0 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.26.11-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS builder
 
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -36,7 +36,7 @@ RUN GOARM="" && \
     -o /seawise-agent ./cmd/seawise-agent
 
 # Runtime stage
-FROM alpine:3.21@sha256:48b0309ca019d89d40f670aa1bc06e426dc0931948452e8491e3d65087abc07d
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
 RUN apk add --no-cache ca-certificates su-exec && \
     mkdir -p /config && chown 1000:1000 /config
