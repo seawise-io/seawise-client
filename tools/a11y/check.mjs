@@ -149,12 +149,17 @@ async function keyboard(state) {
       const s = getComputedStyle(e);
       const parse = c => { const m = c.match(/[\\d.]+/g); return m ? m.slice(0, 3).map(Number) : null; };
       const lum = rgb => { const [r, g, b] = rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-      let bg = null;
-      for (let n = e.parentElement; n && !bg; n = n.parentElement) {
-        const c = getComputedStyle(n).backgroundColor;
-        if (c && !/rgba\\(.*,\\s*0\\)$/.test(c) && c !== 'transparent') bg = parse(c);
+      // Translucent backgrounds are blended over the ones behind them.
+      const layers = [];
+      for (let n = e.parentElement; n; n = n.parentElement) {
+        const m = getComputedStyle(n).backgroundColor.match(/[\\d.]+/g);
+        const a = m && m.length > 3 ? Number(m[3]) : 1;
+        if (!m || a === 0) continue;
+        layers.push([...m.slice(0, 3).map(Number), a]);
+        if (a >= 1) break;
       }
-      bg = bg || [255, 255, 255];
+      let bg = [255, 255, 255];
+      for (const [r, g, b, a] of layers.reverse()) bg = [r * a + bg[0] * (1 - a), g * a + bg[1] * (1 - a), b * a + bg[2] * (1 - a)];
       const outline = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2;
       let ratio = 0;
       if (outline) { const a = lum(parse(s.outlineColor)), b = lum(bg); ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }
@@ -276,12 +281,31 @@ async function main() {
   // Within the character limit but over the byte limit.
   await focus("setup-password");
   await type("\u00e9".repeat(40));
+  await focus("setup-confirm");
+  await type("\u00e9".repeat(40));
   await press("Enter");
-  await waitFor(`document.getElementById('message').textContent.includes('72 bytes')`, "the byte limit message");
+  await waitFor(`document.getElementById('setup-error').textContent.includes('Use up to 72 characters')`, "the byte limit message");
   await checkState("setup, password too long");
-  await evaluate(`document.getElementById('setup-password').value = ''`);
+  await evaluate(`document.getElementById('setup').reset()`);
   await focus("setup-password");
   await type(PASSWORD);
+  await focus("setup-confirm");
+  await type(PASSWORD);
+  await press("Enter");
+
+  // First-run wizard: name, connect (skipped), first app (skipped).
+  await waitFor(`${visible("wizard")} && ${visible("wiz-name")} && document.activeElement === document.getElementById('wiz-agent-name')`, "the wizard name step");
+  await checkState("wizard, name");
+  await type("Home server");
+  await press("Enter");
+  await waitFor(`${visible("wiz-connect")} && document.getElementById('wiz-code').textContent !== ''`, "the wizard connect step");
+  await focusKept("wizard connect, after naming");
+  await checkState("wizard, connect");
+  await focus("wiz-connect-skip");
+  await press("Enter");
+  await waitFor(`${visible("wiz-app")} && document.activeElement === document.getElementById('wiz-app-name')`, "the wizard app step");
+  await checkState("wizard, first app");
+  await focus("wiz-app-skip");
   await press("Enter");
   await waitFor(`${visible("dashboard")} && document.querySelectorAll('#apps li .app-note').length > 0 && document.querySelectorAll('#access-rows tr').length > 0`, "the dashboard");
   await focusKept("dashboard, after setup");
@@ -319,26 +343,13 @@ async function main() {
   await waitFor(`!document.getElementById('pair-dialog').open`, "the pairing dialog to close");
   await focusKept("dashboard, after closing the pairing dialog");
 
-  // The row menu opens from the keyboard and holds Delete, which asks first; Escape keeps the app and the focus.
-  await evaluate(`document.querySelector('#apps li button[data-action="menu"]').focus()`);
-  await press("Enter");
-  await waitFor(`document.activeElement && document.activeElement.getAttribute('role') === 'menuitem'`, "the row menu");
-  await press("Escape");
-  await waitFor(`document.activeElement && document.activeElement.dataset.action === 'menu'`, "the focus back on the menu button");
-  await press("Enter");
-  await waitFor(`document.activeElement && document.activeElement.getAttribute('role') === 'menuitem'`, "the row menu");
-  // An outside click closes the menu, so the keyboard pass below starts with it closed.
-  await checkState("row menu");
-  await evaluate(`document.querySelector('#apps li button[data-action="menu"]').focus()`);
-  await press("Enter");
-  await waitFor(`document.activeElement && document.activeElement.getAttribute('role') === 'menuitem'`, "the row menu");
-  await evaluate(`document.activeElement.closest('.menu').querySelector('.danger').focus()`);
+  // Delete asks first; Escape keeps the app and gives the focus back.
+  await evaluate(`document.querySelector('#apps li button[data-action="delete"]').focus()`);
   await press("Enter");
   await waitFor(`document.getElementById('delete-dialog').open`, "the delete dialog");
   await checkState("delete dialog");
   await press("Escape");
-  await waitFor(`!document.getElementById('delete-dialog').open`, "the delete dialog to close");
-  await focusKept("dashboard, after keeping an app");
+  await waitFor(`!document.getElementById('delete-dialog').open && document.activeElement && document.activeElement.dataset.action === 'delete'`, "the focus back on Delete");
 
   // Settings: the change password dialog checks the confirmation itself.
   await new Promise((r) => setTimeout(r, 300));
@@ -403,6 +414,12 @@ async function main() {
   await waitFor(visible("setup"), "the paired fixture's setup form");
   await focus("setup-password");
   await type(PASSWORD);
+  await focus("setup-confirm");
+  await type(PASSWORD);
+  await press("Enter");
+  // Already paired: the wizard goes straight to the first app.
+  await waitFor(`${visible("wiz-app")} && document.activeElement === document.getElementById('wiz-app-name')`, "the paired wizard app step");
+  await focus("wiz-app-skip");
   await press("Enter");
   await waitFor(`${visible("dashboard")} && ${visible("disconnect-open")}`, "the paired dashboard");
   await checkState("dashboard, paired");
