@@ -62,6 +62,56 @@ func TestHTTPSHeartbeatReportsSessionState(t *testing.T) {
 	}
 }
 
+func TestBriefDropReportsNothing(t *testing.T) {
+	h := newHarness(t)
+	c := h.up(h.dial())
+	h.advance(10 * time.Minute)
+	_ = c.Close()
+	h.wait("reconnecting", func(s Status) bool { return s.State == ladder.Reconnecting })
+	h.up(h.dial())
+	h.advance(40 * time.Second)
+	h.settle()
+	h.hb.mu.Lock()
+	defer h.hb.mu.Unlock()
+	if len(h.hb.connected) != 0 {
+		t.Fatalf("heartbeat sent for a brief drop: %v", h.hb.connected)
+	}
+}
+
+func TestReconnectAfterOfflineReportsConnected(t *testing.T) {
+	h := newHarness(t)
+	c := h.up(h.dial())
+	h.advance(10 * time.Minute)
+	_ = c.Close()
+	h.wait("reconnecting", func(s Status) bool { return s.State == ladder.Reconnecting })
+	r := h.dial()
+	h.advance(20 * time.Second)
+	select {
+	case <-h.hb.nonces:
+		t.Fatal("offline heartbeat before the grace period")
+	case <-time.After(50 * time.Millisecond):
+	}
+	h.advance(20 * time.Second)
+	select {
+	case <-h.hb.nonces:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no offline heartbeat")
+	}
+	h.hb.mu.Lock()
+	connected := append([]bool(nil), h.hb.connected...)
+	h.hb.mu.Unlock()
+	if len(connected) != 1 || connected[0] {
+		t.Fatalf("want one offline heartbeat: %v", connected)
+	}
+	n := newConn(r.carriage, h.clock)
+	r.reply <- dialRes{conn: n}
+	n.in <- routeSetMsg(t, 1, testSessionID)
+	call := n.expect(t, "heartbeat", func(m *pb.ControlMessage) bool { return m.GetDeviceCall() != nil }).GetDeviceCall()
+	if !strings.Contains(string(call.GetBody()), `"frp_connected":true`) {
+		t.Fatalf("heartbeat after reconnect: %s", call.GetBody())
+	}
+}
+
 func TestStreamZeroNonceRefusedTwiceFallsBack(t *testing.T) {
 	h := newHarness(t)
 	c := h.up(h.dial())

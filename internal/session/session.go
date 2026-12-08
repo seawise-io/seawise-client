@@ -36,6 +36,7 @@ const (
 	LocalRetry       = 30 * time.Second
 	ReprobeGrace     = 30 * time.Second
 	ReconnectingPoll = ladder.HoldPoll
+	OfflineReport    = 30 * time.Second // a blip shorter than this reports nothing
 	NetworkSettle    = 2 * time.Second
 	NetworkDialEvery = 30 * time.Second
 	// Drain.deadline_ms bounds from the protocol.
@@ -156,6 +157,7 @@ type Manager struct {
 	rotWanted   bool
 	rotDeferred *ladder.Event // a revoked state waiting for the proof
 	lastHB      time.Time
+	hbDown      bool // the last heartbeat reported no session
 	stateTime   int64
 	flagsGen    int64
 	flagsOn     bool
@@ -417,6 +419,9 @@ func (m *Manager) step(ctx context.Context, e ladder.Event, src *live) {
 	o := m.m.Step(e)
 	m.out = o
 	m.syncTimers(o)
+	if o.State == ladder.Reconnecting && prev.State != ladder.Reconnecting && (m.active != nil || src != nil && src.up) {
+		m.lastHB = m.cfg.Clock.Now().Add(OfflineReport - ReconnectingPoll)
+	}
 	if prev.State != o.State || prev.Hold != o.Hold {
 		m.logTransition(prev, o, e)
 	}
@@ -427,6 +432,7 @@ func (m *Manager) step(ctx context.Context, e ladder.Event, src *live) {
 	}
 	if e.Kind == ladder.EvDialOK && src != nil && o.State != ladder.Hold && !slices.Contains(o.Actions, ladder.ActCloseSession) {
 		m.becomeActive(src)
+		m.reportUp(ctx)
 	}
 	for _, a := range o.Actions {
 		m.act(ctx, a, o, src, probe)
@@ -965,6 +971,7 @@ func (m *Manager) heartbeat(ctx context.Context) {
 	nonce := newID()
 	m.hbBusy, m.hbNonce, m.lastHB = true, nonce, m.cfg.Clock.Now()
 	l := m.active
+	m.hbDown = l == nil
 	hb := m.cfg.Heartbeat
 	m.wg.Add(1)
 	go func() {
@@ -988,6 +995,14 @@ func (m *Manager) heartbeat(ctx context.Context) {
 		}
 		m.post(evHB{nonce: nonce, sent: sent, ans: ans, err: err})
 	}()
+}
+
+// reportUp sends a heartbeat when a session is up but the last one
+// reported none, so the server does not keep the device offline.
+func (m *Manager) reportUp(ctx context.Context) {
+	if m.hbDown && m.active != nil {
+		m.heartbeat(ctx)
+	}
 }
 
 // proveRotation runs a signed heartbeat proved by the pending key. The
@@ -1182,6 +1197,7 @@ func (m *Manager) onHeartbeat(ctx context.Context, ev evHB) {
 		return
 	}
 	m.hbBusy = false
+	defer m.reportUp(ctx)
 	defer m.afterHeartbeat(ctx)
 	if ev.err != nil {
 		m.log.Warn("signed heartbeat failed", "error", ev.err)
