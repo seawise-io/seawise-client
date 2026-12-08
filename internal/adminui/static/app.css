@@ -132,6 +132,7 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px
 .agent-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .agent-actions .btn-sm { width: auto; }
 .btn-account { gap: 6px; text-decoration: none; border-color: rgba(9,104,255,.55); color: #5B9BFF; }
+.account-logo { width: 14px; height: 14px; flex: none; }
 .btn-account:hover { color: #8AB8FF; background: rgba(9,104,255,.12); }
 .btn-disconnect { color: var(--danger-text); }
 .btn-disconnect:hover { color: #FCA5A5; background: rgba(220,38,38,.08); }
