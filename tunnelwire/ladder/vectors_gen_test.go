@@ -126,7 +126,11 @@ func genLadder() lfile {
 	add(run("maintenance-hold-confirmed-by-flags-off", fresh,
 		ev(0, EvStart), refused(sec, "PROTOCOL_DISABLED"), flags(2*sec, 2, "OFF"), ev(hr, EvTick)))
 	add(run("auth-refusal-unconfirmed-redials-slowly", fresh,
-		ev(0, EvStart), refused(sec, "KEY_REVOKED"), state(2*sec, "active", "active"), ev(sec+15*minute, EvTick), ev(sec+15*minute, EvDialOK)))
+		ev(0, EvStart), refused(sec, "KEY_REVOKED"), ev(sec+15*minute, EvTick), ev(sec+15*minute, EvDialOK)))
+	add(run("auth-refusal-signed-active-redials-soon-twice", fresh,
+		ev(0, EvStart), refused(sec, "INVALID_PROOF"), state(2*sec, "active", "active"), ev(32*sec, EvTick),
+		refused(33*sec, "INVALID_PROOF"), state(34*sec, "active", "active"), ev(64*sec, EvTick),
+		refused(65*sec, "INVALID_PROOF"), state(66*sec, "active", "active"), ev(65*sec+hr, EvTick), ev(65*sec+hr, EvDialOK)))
 	add(run("auth-refusal-confirmed-hold", fresh,
 		ev(0, EvStart), refused(sec, "KEY_REVOKED"), state(2*sec, "revoked", "active"),
 		ev(2*sec+5*minute, EvTick), state(3*sec+5*minute, "active", "active"), ev(33*sec+5*minute, EvTick)))

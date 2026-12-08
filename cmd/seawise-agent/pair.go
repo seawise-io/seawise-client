@@ -31,10 +31,11 @@ func startPairing(ctx context.Context, log *slog.Logger, st *store.Store, keys i
 	}
 	p, err := pair.New(pair.Config{
 		Context: ctx, Store: st, Keys: keys, Caller: call,
-		Origin:   func() string { return apiURL(st) },
-		WebURL:   envOr("SEAWISE_WEB_URL", constants.DefaultWebURL),
-		Logger:   log,
-		OnPaired: func(ctx context.Context) { _ = a.Reconcile(ctx) },
+		Origin: func() string { return apiURL(st) },
+		WebURL: envOr("SEAWISE_WEB_URL", constants.DefaultWebURL),
+		Logger: log,
+		// The edge learns a new device key shortly after the server stores it.
+		OnPaired: func(ctx context.Context) { time.AfterFunc(2*time.Second, func() { _ = a.Reconcile(ctx) }) },
 		Reconnectable: func() bool {
 			return needsReconnect(st.State(), keys, enrolment, func() string { return tunnelHold(ctx, a) })
 		},

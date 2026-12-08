@@ -158,6 +158,17 @@ func TestSameTimeSignedStateAccepted(t *testing.T) {
 	h.wait("same-second state applied", func(s Status) bool { return s.Hold == ladder.HoldRevoked })
 }
 
+func TestNewKeyRefusedRedialsSoon(t *testing.T) {
+	h := newHarness(t)
+	h.hb.set(func(n string) (int, string) {
+		return http.StatusOK, answerJSON(stateTok(t, n, "active", "active", 1700000100), "")
+	})
+	h.refuse(h.dial(), pb.RefuseCode_INVALID_PROOF)
+	h.wait("signed state", func(s Status) bool { return s.SignedTime == 1700000100 })
+	h.advance(30 * time.Second)
+	h.dial()
+}
+
 func TestSinceFollowsTransitions(t *testing.T) {
 	h := newHarness(t)
 	start := h.wait("start", func(s Status) bool { return !s.Since.IsZero() }).Since

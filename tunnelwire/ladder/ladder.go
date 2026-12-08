@@ -88,6 +88,7 @@ const (
 	ReprobeCap        = 4 * time.Hour
 	RedialBase        = time.Second
 	RedialCap         = 30 * time.Second
+	FastAuthRedials   = 2 // auth refusals a signed active state may retry soon
 	CarriageFailures  = 2
 	NoMajorRefusals   = 2
 	SupersedePause    = 60 * time.Second
@@ -140,6 +141,7 @@ type Machine struct {
 	failures   int
 	noMajor    int
 	slowLevel  int
+	authWait   bool // the last dial was refused on auth; no signed state yet
 	probeLevel int
 	timers     map[string]Window
 	lastRx     int64
@@ -243,7 +245,7 @@ func (m *Machine) lost() {
 func (m *Machine) sessionUp() {
 	m.up, m.hold, m.lastRx, m.pinged = true, "", m.now, false
 	m.attempts, m.failures, m.slowLevel = 0, 0, 0
-	m.noMajor = 0
+	m.noMajor, m.authWait = 0, false
 	delete(m.timers, TimerDial)
 	delete(m.timers, TimerRedial)
 	m.state = Own
@@ -437,6 +439,7 @@ func (m *Machine) failed(e Event) {
 		return
 	}
 	m.state = Reconnecting
+	m.authWait = false
 	switch classify(e) {
 	case update:
 		m.toHold(HoldUpdate)
@@ -447,6 +450,7 @@ func (m *Machine) failed(e Event) {
 	case auth:
 		m.act(ActHeartbeat)
 		m.slowRedial()
+		m.authWait = true
 	case carriage:
 		if e.Cause == "subprotocol" {
 			m.noMajor++
@@ -518,6 +522,10 @@ func (m *Machine) signedState(e Event) {
 		m.toHold(HoldRevoked)
 	case e.AccountStatus != "active":
 		m.toHold(HoldSuspended)
+	case m.state == Reconnecting && m.authWait && e.DeviceStatus == "active" && m.slowLevel <= FastAuthRedials:
+		// The edge learns new keys shortly after the server does.
+		m.authWait = false
+		m.set(TimerRedial, m.now, m.now+RedialCap.Milliseconds())
 	case e.DeviceStatus != "active" || m.state != Hold || !signedHold(m.hold) || m.hold == HoldFlagsOff:
 	case m.modeOn:
 		m.slowLevel = 0

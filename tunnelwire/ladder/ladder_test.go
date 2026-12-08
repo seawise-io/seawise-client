@@ -229,6 +229,42 @@ func TestAuthRefusalRedialsSlowly(t *testing.T) {
 	}
 }
 
+func TestAuthRefusalSignedActiveRedialsSoon(t *testing.T) {
+	m := New(1, true)
+	m.Step(Event{Kind: EvStart})
+	at := int64(1000)
+	for i := 1; i <= 3; i++ {
+		m.Step(Event{At: at, Kind: EvRefused, Code: "INVALID_PROOF"})
+		o := m.Step(Event{At: at + 500, Kind: EvSignedState, DeviceStatus: "active", AccountStatus: "active"})
+		fast := Window{at + 500, at + 30500}
+		if i <= FastAuthRedials {
+			if o.State != Reconnecting || o.Timers[TimerRedial] != fast {
+				t.Fatal(i, o)
+			}
+		} else if o.Timers[TimerRedial] == fast || o.Timers[TimerRedial][1]-at < ReprobeBase.Milliseconds() {
+			t.Fatal("fast redial after", i, "refusals:", o)
+		}
+		if o := m.Step(Event{At: at + 600, Kind: EvSignedState, DeviceStatus: "active", AccountStatus: "active"}); o.Timers[TimerRedial] != m.timers[TimerRedial] || !slices.Equal(o.Actions, []string{}) {
+			t.Fatal("second signed state", o)
+		}
+		at = o.Timers[TimerRedial][1]
+		m.Step(Event{At: at, Kind: EvTick})
+		at++
+	}
+	m = New(1, true)
+	m.Step(Event{Kind: EvStart})
+	m.Step(Event{At: 1, Kind: EvDialFailed, Cause: "dial"})
+	if o := m.Step(Event{At: 2, Kind: EvSignedState, DeviceStatus: "active", AccountStatus: "active"}); o.Timers[TimerRedial] != (Window{1, 1001}) {
+		t.Fatal("signed state changed a carriage backoff", o)
+	}
+	m = New(1, true)
+	m.Step(Event{Kind: EvStart})
+	m.Step(Event{At: 1, Kind: EvRefused, Code: "INVALID_PROOF"})
+	if o := m.Step(Event{At: 2, Kind: EvSignedState, DeviceStatus: "pending", AccountStatus: "active"}); o.Timers[TimerRedial] != (Window{1, 900001}) {
+		t.Fatal("fast redial for an inactive key", o)
+	}
+}
+
 func TestTransientRefusalBacksOff(t *testing.T) {
 	m := New(1, true)
 	m.Step(Event{Kind: EvStart})

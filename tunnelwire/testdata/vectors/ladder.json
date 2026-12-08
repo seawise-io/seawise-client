@@ -2861,25 +2861,6 @@
         },
         {
           "event": {
-            "at": 2000,
-            "kind": "signed_state",
-            "device_status": "active",
-            "account_status": "active"
-          },
-          "want": {
-            "state": "RECONNECTING",
-            "transport": "TLS",
-            "actions": [],
-            "timers": {
-              "redial": [
-                1000,
-                901000
-              ]
-            }
-          }
-        },
-        {
-          "event": {
             "at": 901000,
             "kind": "tick"
           },
@@ -2895,6 +2876,200 @@
         {
           "event": {
             "at": 901000,
+            "kind": "dial_ok"
+          },
+          "want": {
+            "state": "OWN",
+            "transport": "TLS",
+            "actions": [],
+            "timers": {}
+          }
+        }
+      ]
+    },
+    {
+      "name": "auth-refusal-signed-active-redials-soon-twice",
+      "initial": {
+        "generation": 0,
+        "mode_on": true
+      },
+      "steps": [
+        {
+          "event": {
+            "at": 0,
+            "kind": "start"
+          },
+          "want": {
+            "state": "OWN",
+            "transport": "TLS",
+            "actions": [
+              "dial"
+            ],
+            "timers": {}
+          }
+        },
+        {
+          "event": {
+            "at": 1000,
+            "kind": "refused",
+            "code": "INVALID_PROOF"
+          },
+          "want": {
+            "state": "RECONNECTING",
+            "transport": "TLS",
+            "actions": [
+              "request_signed_heartbeat"
+            ],
+            "timers": {
+              "redial": [
+                1000,
+                901000
+              ]
+            }
+          }
+        },
+        {
+          "event": {
+            "at": 2000,
+            "kind": "signed_state",
+            "device_status": "active",
+            "account_status": "active"
+          },
+          "want": {
+            "state": "RECONNECTING",
+            "transport": "TLS",
+            "actions": [],
+            "timers": {
+              "redial": [
+                2000,
+                32000
+              ]
+            }
+          }
+        },
+        {
+          "event": {
+            "at": 32000,
+            "kind": "tick"
+          },
+          "want": {
+            "state": "RECONNECTING",
+            "transport": "TLS",
+            "actions": [
+              "dial"
+            ],
+            "timers": {}
+          }
+        },
+        {
+          "event": {
+            "at": 33000,
+            "kind": "refused",
+            "code": "INVALID_PROOF"
+          },
+          "want": {
+            "state": "RECONNECTING",
+            "transport": "TLS",
+            "actions": [
+              "request_signed_heartbeat"
+            ],
+            "timers": {
+              "redial": [
+                33000,
+                1833000
+              ]
+            }
+          }
+        },
+        {
+          "event": {
+            "at": 34000,
+            "kind": "signed_state",
+            "device_status": "active",
+            "account_status": "active"
+          },
+          "want": {
+            "state": "RECONNECTING",
+            "transport": "TLS",
+            "actions": [],
+            "timers": {
+              "redial": [
+                34000,
+                64000
+              ]
+            }
+          }
+        },
+        {
+          "event": {
+            "at": 64000,
+            "kind": "tick"
+          },
+          "want": {
+            "state": "RECONNECTING",
+            "transport": "TLS",
+            "actions": [
+              "dial"
+            ],
+            "timers": {}
+          }
+        },
+        {
+          "event": {
+            "at": 65000,
+            "kind": "refused",
+            "code": "INVALID_PROOF"
+          },
+          "want": {
+            "state": "RECONNECTING",
+            "transport": "TLS",
+            "actions": [
+              "request_signed_heartbeat"
+            ],
+            "timers": {
+              "redial": [
+                65000,
+                3665000
+              ]
+            }
+          }
+        },
+        {
+          "event": {
+            "at": 66000,
+            "kind": "signed_state",
+            "device_status": "active",
+            "account_status": "active"
+          },
+          "want": {
+            "state": "RECONNECTING",
+            "transport": "TLS",
+            "actions": [],
+            "timers": {
+              "redial": [
+                65000,
+                3665000
+              ]
+            }
+          }
+        },
+        {
+          "event": {
+            "at": 3665000,
+            "kind": "tick"
+          },
+          "want": {
+            "state": "RECONNECTING",
+            "transport": "TLS",
+            "actions": [
+              "dial"
+            ],
+            "timers": {}
+          }
+        },
+        {
+          "event": {
+            "at": 3665000,
             "kind": "dial_ok"
           },
           "want": {
