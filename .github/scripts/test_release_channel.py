@@ -35,7 +35,8 @@ class ClassifyTest(unittest.TestCase):
 
     def test_v2(self):
         cases = {
-            "v2.0.0": ("2.0.0", "false", ["2.0.0", "2", "beta"]),
+            "v2.0.0": ("2.0.0", "false", ["2.0.0", "2.0", "2", "beta", "latest"]),
+            "v2.10.3": ("2.10.3", "false", ["2.10.3", "2.10", "2", "beta", "latest"]),
             "v2.0.0-beta.1": ("2.0.0-beta.1", "true", ["2.0.0-beta.1", "beta"]),
             "v2.3.10-rc.2": ("2.3.10-rc.2", "true", ["2.3.10-rc.2", "beta"]),
         }
@@ -46,15 +47,20 @@ class ClassifyTest(unittest.TestCase):
             self.assertEqual(got["prerelease"], pre, tag)
             self.assertEqual(got["tags"].split(), tags, tag)
 
-    def test_v2_never_latest_or_v1(self):
+    def test_v2_never_v1(self):
         for tag in ["v2.0.0", "v2.0.0-beta.1", "v2.9.9"]:
             for t in rc.classify(tag)["tags"].split():
-                self.assertNotEqual(t, "latest")
                 self.assertFalse(t == "1" or t.startswith("1."), t)
 
-    def test_prerelease_never_moves_2(self):
+    def test_v1_never_latest(self):
+        for tag in ["v1.0.12", "v1.1.0", "v1.0.13-rc.1"]:
+            self.assertNotIn("latest", rc.classify(tag)["tags"].split(), tag)
+
+    def test_prerelease_never_moves_release_channels(self):
         for tag in ["v2.0.0-beta.1", "v2.1.0-rc.1"]:
-            self.assertNotIn("2", rc.classify(tag)["tags"].split(), tag)
+            tags = rc.classify(tag)["tags"].split()
+            for t in ["2", "2.0", "2.1", "latest"]:
+                self.assertNotIn(t, tags, tag)
 
     def test_rejected(self):
         for tag in ["v1.junk", "v1.", "v1.0", "v1.0.13.1", "v1.01.0", "v1.0.13-", "v1.0.13+b",
@@ -71,7 +77,7 @@ class AdvanceTest(unittest.TestCase):
         for new, cur in [("2.0.0", "v2.0.0-beta.3"), ("2.0.0-beta.2", "v2.0.0-beta.1"),
                          ("2.0.0-beta.10", "2.0.0-beta.9"), ("2.0.0-rc.1", "v2.0.0-beta.9"),
                          ("2.1.0", "2.0.9"), ("2.0.0", "2.0.0"), ("2.0.0-beta.1", "1.0.12"),
-                         ("2.0.0-beta", "2.0.0-alpha.1")]:
+                         ("2.0.0-beta", "2.0.0-alpha.1"), ("2.0.0", "1.0.12")]:
             rc.check_advance(new, cur)
 
     def test_refused(self):

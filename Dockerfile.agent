@@ -1,5 +1,6 @@
-# Client v2 image: runs seawise-agent. Published only under the :2.x.y, :2,
-# :beta and :stable tags (never :latest); the v1 image is built from Dockerfile.
+# The Seawise.io Agent image: runs seawise-agent. A 2.x.y release is
+# published as :2.x.y, :2.x, :2, :beta and :latest; a pre-release only as
+# :2.x.y-<pre> and :beta. The 1.x image is built from Dockerfile.
 #
 # By default the container starts as root only to switch to PUID/PGID
 # (default 1000:1000), so installs upgraded from the v1 image keep their
@@ -43,10 +44,17 @@ RUN apk add --no-cache ca-certificates su-exec && \
 
 COPY --from=builder /seawise-agent /app/seawise-agent
 COPY entrypoint-agent.sh /app/entrypoint.sh
-RUN chmod 0755 /app/entrypoint.sh /app/seawise-agent
+COPY LICENSE THIRD_PARTY_NOTICES.txt /app/licenses/
+RUN chmod 0755 /app/entrypoint.sh /app/seawise-agent && \
+    chmod 0644 /app/licenses/*
 
 ARG VERSION=dev
-LABEL org.opencontainers.image.source="https://github.com/seawise-io/seawise-client" \
+LABEL org.opencontainers.image.title="Seawise.io Agent" \
+      org.opencontainers.image.description="Shares your self-hosted apps through Seawise.io. No port forwarding." \
+      org.opencontainers.image.vendor="Seawise.io" \
+      org.opencontainers.image.url="https://seawise.io" \
+      org.opencontainers.image.documentation="https://docs.seawise.io" \
+      org.opencontainers.image.source="https://github.com/seawise-io/seawise-client" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${VERSION}" \
       io.seawise.line="2"

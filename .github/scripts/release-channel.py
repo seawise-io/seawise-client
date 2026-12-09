@@ -11,8 +11,9 @@
       --image IMAGE
 
 Tags must be strict semver: v1.X.Y[-pre] or v2.X.Y[-pre]. v1 tags keep
-their own job in release.yml. v2 releases get :<version>, :2 and :beta;
-v2 pre-releases get :<version> and :beta. v2 never gets :latest or :1.*.
+their own job in release.yml and never move :latest. v2 releases get
+:<version>, :2.X, :2, :beta and :latest; v2 pre-releases get :<version>
+and :beta. v2 never gets :1 or :1.*.
 """
 import argparse
 import datetime
@@ -21,14 +22,14 @@ import re
 import sys
 
 SEMVER = (
-    r"(?P<version>(?P<major>0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
+    r"(?P<version>(?P<minor>(?P<major>0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\.(?:0|[1-9][0-9]*)"
     r"(?P<pre>-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)"
 )
 TAG = re.compile(r"^v" + SEMVER + r"\Z")
 LABEL = re.compile(r"^v?" + SEMVER + r"\Z")
 STABLE_VERSION = re.compile(r"^2\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\Z")
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}\Z")
-FORBIDDEN = re.compile(r"^(latest|1|1\..*)\Z")
+FORBIDDEN = re.compile(r"^(1|1\..*)\Z")
 
 
 class Error(Exception):
@@ -43,7 +44,7 @@ def classify(tag):
     if m.group("major") == "1":
         tags = []
     else:
-        tags = [version, "beta"] if pre else [version, "2", "beta"]
+        tags = [version, "beta"] if pre else [version, m.group("minor"), "2", "beta", "latest"]
     for t in tags:
         if FORBIDDEN.match(t):
             raise Error(f"refusing to publish v2 under :{t}")
