@@ -188,7 +188,7 @@ def cleanup(image, folder):
 
 # Root-owned files and folders as an older image running as root leaves
 # them, under a root-owned 0700 data folder. machine.json marks it as a
-# SeaWise data folder.
+# Seawise.io data folder.
 SEED = """set -e
 echo '{"machine_id":"pkgtest","machine_name":"pkgtest","services":[]}' > /d/machine.json
 mkdir -p /d/legacy/nested
@@ -320,7 +320,7 @@ def refusals(image):
         cases = [(d, HARDENED + a, "") for d, a in REFUSED]
         cases += [("SEAWISE_DATA_DIR=" + d, ["-e", "SEAWISE_DATA_DIR=" + d, "-e", "PUID=99", "-e", "PGID=100"], "") for d in DATA_DIRS]
         cases.append(("root start without CHOWN/SETUID/SETGID", ["--read-only", "--cap-drop", "ALL", "-e", "PUID=99", "-e", "PGID=100"], ""))
-        cases.append(("a non-empty folder without SeaWise state", ["-e", "PUID=99", "-e", "PGID=100"], FOREIGN))
+        cases.append(("a non-empty folder without Seawise.io state", ["-e", "PUID=99", "-e", "PGID=100"], FOREIGN))
         for desc, extra, seed in cases:
             helper(image, folder, "rm -rf /d/* /d/.[!.]*; chown 1000:1000 /d; chmod 755 /d")
             if seed:

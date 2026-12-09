@@ -1,4 +1,4 @@
-// Package controlplane is the agent's client for the SeaWise device API.
+// Package controlplane is the agent's client for the Seawise.io device API.
 // It never follows redirects, parses replies strictly, and classifies every
 // reply so callers can tell a transient failure from a removal report.
 package controlplane

@@ -1,5 +1,5 @@
 // Package visitor checks the visitor tokens the edge attaches to each data
-// stream: a sw-visitor+jwt signed by a SeaWise visitor key and, while the
+// stream: a sw-visitor+jwt signed by a Seawise.io visitor key and, while the
 // edge serves a session past its expiry, a sw-stale-ok+jws bound signed by
 // an edge key. Both keys come only from the verified key set. The rules and
 // reason codes are the platform's, shared through testdata/vectors.

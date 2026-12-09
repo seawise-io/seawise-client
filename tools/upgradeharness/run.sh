@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs the upgrade harness: published 1.x images and the agent image built
 # from this checkout share a data volume on a Docker network without
-# internet access, against a local stand-in for the SeaWise API.
+# internet access, against a local stand-in for the Seawise.io API.
 #
 # Needs Docker. Go runs in GO_IMAGE. Environment:
 #   GO_IMAGE       Go toolchain image (default: the Makefile's pinned image)

@@ -15,7 +15,7 @@ type Resolver func(ctx context.Context, host string) ([]netip.Addr, error)
 
 // ReviewItem is one row of the local review list. The list is
 // informational: what an app reaches, apps that are turned off, and
-// requests from SeaWise to turn an app off. Only a refused address stops
+// requests from Seawise.io to turn an app off. Only a refused address stops
 // an app.
 type ReviewItem struct {
 	LocalID  string `json:"local_id"`

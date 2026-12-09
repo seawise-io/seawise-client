@@ -1,4 +1,4 @@
-// Package keyset keeps the agent's SeaWise key set: verified against the
+// Package keyset keeps the agent's Seawise.io key set: verified against the
 // pinned roots, never rolled back, stored privately. It never expires:
 // the last verified set stays in use through outages of any length.
 package keyset
