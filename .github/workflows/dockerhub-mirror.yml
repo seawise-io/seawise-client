@@ -12,6 +12,8 @@ on:
         required: true
         type: string
 
+permissions: {}
+
 env:
   SOURCE: ghcr.io/seawise-io/seawise-client
   TARGET: docker.io/seawiseinc/seawise-client
