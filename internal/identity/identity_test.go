@@ -174,15 +174,19 @@ func TestSign(t *testing.T) {
 			t.Errorf("opts %v: %v, want refusal", opts, err)
 		}
 	}
-	tok, err := protocol.NewFRPToken(k, testServer, "cnVuLWlkLTAwMDAwMDAwMDE", 100)
+	_, next, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rot, err := protocol.NewRotation(k, next, testServer, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
 	lookup := func(kid string) (protocol.RegistryEntry, bool) {
 		return protocol.RegistryEntry{ServerID: testServer, PublicKey: k.PublicKey(), Status: protocol.StatusActive}, kid == k.KeyID()
 	}
-	if _, err := protocol.VerifyFRPToken(tok, testServer, lookup, 100, nil); err != nil {
-		t.Fatalf("token from keystore key: %v", err)
+	if _, err := protocol.VerifyRotation(rot, protocol.RotationCheck{ServerID: testServer, Lookup: lookup}); err != nil {
+		t.Fatalf("rotation signed by keystore key: %v", err)
 	}
 }
 
