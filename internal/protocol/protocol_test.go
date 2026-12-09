@@ -104,7 +104,7 @@ func TestNewDPoPRefusesBadInput(t *testing.T) {
 }
 
 func TestSignerMustBeEd25519(t *testing.T) {
-	if _, err := NewFRPToken(badSigner{}, vecServer1, vecRunID, 1); err == nil {
+	if _, err := NewRotation(badSigner{}, vecKey("device-a"), vecServer1, 1); err == nil {
 		t.Fatal("accepted a non-Ed25519 signer")
 	}
 }

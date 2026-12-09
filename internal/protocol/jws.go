@@ -17,7 +17,6 @@ const (
 // Token types.
 const (
 	TypDPoP      = "dpop+jwt"
-	TypFRP       = "sw-frp+jwt"
 	TypRotate    = "sw-rotate+jwt"
 	TypRotatePoP = "sw-rotate-pop+jwt"
 	TypKeySet    = "sw-keyset+jwt"
