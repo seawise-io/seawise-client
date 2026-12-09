@@ -15,6 +15,35 @@ updates:
       all-go-deps:
         patterns: ["*"]
 
+  - package-ecosystem: "gomod"
+    directory: "/tunnelwire"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencies"
+    commit-message:
+      prefix: "deps"
+    groups:
+      all-go-deps:
+        patterns: ["*"]
+
+  # Base images of the Agent image (Dockerfile.agent)
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels:
+      - "dependencies"
+      - "docker"
+    commit-message:
+      prefix: "deps(docker)"
+    groups:
+      all-docker-images:
+        patterns: ["*"]
+
   # GitHub Actions
   - package-ecosystem: "github-actions"
     directory: "/"
