@@ -26,7 +26,6 @@ const (
 	vecBody    = `{"client_version":"2.0.0"}`
 	vecNonce   = "n1.AAAAAQ.c2VydmVyLW5vbmNl"
 	vecJTI     = "dGVzdC1qdGktMDAwMDAwMDE"
-	vecRunID   = "cnVuLWlkLTAwMDAwMDAwMDE"
 	vecInsID   = "aW5zLWlkLTAwMDAwMDAwMDE"
 	vecTimeN   = "dGltZS1ub25jZS0wMDAwMDE"
 )
@@ -373,7 +372,7 @@ func genDPoP() vecFile {
 	add("alg-ed25519-fully-specified", signRaw(a, strings.Replace(hdr, `"EdDSA"`, `"Ed25519"`, 1), payload), ctx(nil), "bad_alg")
 	add("alg-missing", signRaw(a, `{"typ":"dpop+jwt","jwk":`+string(mustJSON(PublicJWK(pubA)))+`}`, payload), ctx(nil), "malformed")
 	add("typ-jwt", signRaw(a, strings.Replace(hdr, TypDPoP, "JWT", 1), payload), ctx(nil), "bad_typ")
-	add("typ-frp-token", signRaw(a, strings.Replace(hdr, TypDPoP, TypFRP, 1), payload), ctx(nil), "bad_typ")
+	add("typ-frp-token", signRaw(a, strings.Replace(hdr, TypDPoP, "sw-frp+jwt", 1), payload), ctx(nil), "bad_typ")
 	add("header-kid-not-jwk", signRaw(a, kidHeader(TypDPoP, vecKID("device-a")), payload), ctx(nil), "malformed")
 	add("header-crit", signRaw(a, strings.TrimSuffix(hdr, "}")+`,"crit":["exp"]}`, payload), ctx(nil), "malformed")
 	add("header-jku", signRaw(a, strings.TrimSuffix(hdr, "}")+`,"jku":"https://evil.example/jwks"}`, payload), ctx(nil), "malformed")
@@ -398,27 +397,11 @@ func genDPoP() vecFile {
 	return f
 }
 
-// --- frp_token.json --------------------------------------------------------
-
 type registryJSON struct {
 	ServerID  string `json:"server_id"`
 	X         string `json:"x"`
 	Status    string `json:"status"`
 	ValidFrom int64  `json:"valid_from"`
-}
-
-type liveRun struct {
-	ServerID string `json:"server_id"`
-	RunID    string `json:"run_id"`
-}
-
-type frpContext struct {
-	Now           int64          `json:"now"`
-	LoginServerID string         `json:"login_server_id"`
-	Registry      []registryJSON `json:"registry"`
-	// LiveRuns are sessions the edge holds now; a login for the same server
-	// with another run_id conflicts.
-	LiveRuns []liveRun `json:"live_runs"`
 }
 
 func vecRegistry() []registryJSON {
@@ -427,65 +410,6 @@ func vecRegistry() []registryJSON {
 		{ServerID: vecServer2, X: vecX("device-b"), Status: StatusActive, ValidFrom: vecT0},
 		{ServerID: vecServer1, X: vecX("device-old"), Status: StatusRevoked, ValidFrom: vecT0 - 86400},
 	}
-}
-
-func genFRP() vecFile {
-	a, b := vecKey("device-a"), vecKey("device-b")
-	ctxFor := func(now int64, login string) json.RawMessage {
-		return raw(frpContext{Now: now, LoginServerID: login, Registry: vecRegistry(), LiveRuns: []liveRun{}})
-	}
-	ctxRuns := func(runs ...liveRun) json.RawMessage {
-		return raw(frpContext{Now: vecNow, LoginServerID: vecServer1, Registry: vecRegistry(), LiveRuns: runs})
-	}
-	ctx := ctxFor(vecNow, vecServer1)
-	mint := func(k ed25519.PrivateKey, server string, iat int64) string {
-		t, err := NewFRPToken(k, server, vecRunID, iat)
-		if err != nil {
-			panic(err)
-		}
-		return t
-	}
-	valid := mint(a, vecServer1, vecNow-3600)
-	hdr := kidHeader(TypFRP, vecKID("device-a"))
-	claims := FRPClaims{ServerID: vecServer1, KeyID: vecKID("device-a"), IAT: vecNow - 3600, RunID: vecRunID}
-	payload := string(mustJSON(claims))
-	res := func(iat int64) json.RawMessage {
-		c := claims
-		c.IAT = iat
-		return raw(c)
-	}
-
-	f := vecFile{Format: "frp_token", Note: vectorNote, Keys: keyInfos("device-a", "device-b", "device-c", "device-old")}
-	f.Cases = []vecCase{
-		{Name: "valid", Input: valid, Context: ctx, Expect: "ok", Result: res(vecNow - 3600)},
-		{Name: "valid-last-second", Input: mint(a, vecServer1, vecNow-FRPTokenLifetime), Context: ctx, Expect: "ok", Result: res(vecNow - FRPTokenLifetime)},
-		{Name: "valid-future-within-leeway", Input: mint(a, vecServer1, vecNow+leewaySec), Context: ctx, Expect: "ok", Result: res(vecNow + leewaySec)},
-		{Name: "valid-at-key-registration-leeway", Input: mint(a, vecServer1, vecT0-leewaySec), Context: ctxFor(vecT0+10, vecServer1), Expect: "ok", Result: res(vecT0 - leewaySec)},
-		{Name: "expired", Input: mint(a, vecServer1, vecNow-FRPTokenLifetime-1), Context: ctx, Expect: "expired"},
-		{Name: "not-yet-valid", Input: mint(a, vecServer1, vecNow+leewaySec+1), Context: ctx, Expect: "not_yet_valid"},
-		{Name: "before-key-valid", Input: mint(a, vecServer1, vecT0-leewaySec-1), Context: ctxFor(vecT0+10, vecServer1), Expect: "before_key_valid"},
-		{Name: "wrong-key", Input: signRaw(b, hdr, payload), Context: ctx, Expect: "bad_signature"},
-		{Name: "unknown-key", Input: mint(vecKey("device-c"), vecServer1, vecNow), Context: ctx, Expect: "unknown_key"},
-		{Name: "revoked-key", Input: mint(vecKey("device-old"), vecServer1, vecNow), Context: ctx, Expect: "key_revoked"},
-		{Name: "revoked-key-not-revealed-without-signature", Input: signRaw(a, kidHeader(TypFRP, vecKID("device-old")), strings.Replace(payload, vecKID("device-a"), vecKID("device-old"), 1)), Context: ctx, Expect: "bad_signature"},
-		{Name: "valid-reconnect-same-run", Input: valid, Context: ctxRuns(liveRun{ServerID: vecServer1, RunID: vecRunID}), Expect: "ok", Result: res(vecNow - 3600)},
-		{Name: "valid-other-server-live", Input: valid, Context: ctxRuns(liveRun{ServerID: vecServer2, RunID: "b3RoZXItcnVuLTAwMDAwMDAy"}), Expect: "ok", Result: res(vecNow - 3600)},
-		{Name: "run-conflict", Input: valid, Context: ctxRuns(liveRun{ServerID: vecServer1, RunID: "b3RoZXItcnVuLTAwMDAwMDAy"}), Expect: "run_conflict"},
-		{Name: "wrong-server-login", Input: valid, Context: ctxFor(vecNow, vecServer2), Expect: "wrong_server"},
-		{Name: "wrong-server-claim", Input: mint(a, vecServer2, vecNow), Context: ctxFor(vecNow, vecServer2), Expect: "wrong_server"},
-		{Name: "key-id-differs-from-kid", Input: signRaw(a, hdr, strings.Replace(payload, vecKID("device-a"), vecKID("device-b"), 1)), Context: ctx, Expect: "malformed"},
-		{Name: "server-id-not-canonical", Input: signRaw(a, hdr, strings.Replace(payload, vecServer1, strings.ToUpper(vecServer1), 1)), Context: ctx, Expect: "malformed"},
-		{Name: "run-id-invalid", Input: signRaw(a, hdr, strings.Replace(payload, vecRunID, "run id", 1)), Context: ctx, Expect: "malformed"},
-		{Name: "claim-duplicate", Input: signRaw(a, hdr, strings.Replace(payload, `"server_id":"`+vecServer1+`"`, `"server_id":"`+vecServer2+`","server_id":"`+vecServer1+`"`, 1)), Context: ctx, Expect: "malformed"},
-		{Name: "claim-unknown-exp", Input: signRaw(a, hdr, strings.TrimSuffix(payload, "}")+`,"exp":1}`), Context: ctx, Expect: "malformed"},
-		{Name: "alg-none", Input: noneToken(strings.Replace(hdr, `"EdDSA"`, `"none"`, 1), payload), Context: ctx, Expect: "bad_alg"},
-		{Name: "alg-hs256-public-key-as-secret", Input: hs256Token(vecPub("device-a"), strings.Replace(hdr, `"EdDSA"`, `"HS256"`, 1), payload), Context: ctx, Expect: "bad_alg"},
-		{Name: "typ-dpop", Input: signRaw(a, kidHeader(TypDPoP, vecKID("device-a")), payload), Context: ctx, Expect: "bad_typ"},
-		{Name: "typ-missing", Input: signRaw(a, `{"alg":"EdDSA","kid":"`+vecKID("device-a")+`"}`, payload), Context: ctx, Expect: "bad_typ"},
-		{Name: "header-jwk-not-kid", Input: signRaw(a, jwkHeader(TypFRP, vecPub("device-a")), payload), Context: ctx, Expect: "malformed"},
-	}
-	f.Cases = append(f.Cases, encodingCases(valid, ctx)...)
-	return f
 }
 
 // --- rotation.json ---------------------------------------------------------
@@ -795,7 +719,6 @@ func generateVectors() map[string]vecFile {
 	files := map[string]vecFile{
 		"keys.json":        genKeys(),
 		"dpop.json":        genDPoP(),
-		"frp_token.json":   genFRP(),
 		"rotation.json":    genRotation(),
 		"keyset.json":      genKeySet(),
 		"instruction.json": genInstruction(),

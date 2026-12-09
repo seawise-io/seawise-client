@@ -1,4 +1,4 @@
-// Package testedge is a protocol-level stand-in for the SeaWise edge and
+// Package testedge is a protocol-level stand-in for the Seawise.io edge and
 // device API, for tests that run the released agent binary: the tunnel
 // listener (raw TLS and the WebSocket carriage), edge-signed HelloAck and
 // RouteSet, device calls answered with device API bodies on stream 0 and

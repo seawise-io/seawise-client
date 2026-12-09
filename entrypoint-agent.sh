@@ -143,7 +143,7 @@ if entries=$(ls -A "$DATA_DIR" 2>/dev/null); then
     case "$entries" in
         ''|lost+found) ;;
         *) has_state ||
-            die "$DATA_DIR is not empty and holds no SeaWise client state; map an empty folder (or your existing SeaWise data folder) to $DATA_DIR" ;;
+            die "$DATA_DIR is not empty and holds no Seawise.io Agent data; map an empty folder (or your existing Seawise.io data folder) to $DATA_DIR" ;;
     esac
     handover
 elif [ "$owner" != "$PUID:$PGID" ]; then

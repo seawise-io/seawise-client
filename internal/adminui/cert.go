@@ -207,7 +207,7 @@ func generateCert(names []string, ips []net.IP, now time.Time) (*CertInfo, error
 	}
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
-		Subject:               pkix.Name{CommonName: "SeaWise local admin", Organization: []string{"SeaWise client"}},
+		Subject:               pkix.Name{CommonName: "Seawise.io Agent", Organization: []string{"Seawise.io"}},
 		NotBefore:             now.Add(-time.Hour),
 		NotAfter:              now.Add(CertValidity),
 		KeyUsage:              x509.KeyUsageDigitalSignature,

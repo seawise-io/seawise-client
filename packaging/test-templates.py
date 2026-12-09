@@ -5,7 +5,7 @@
 
 For every template: the settings are hardened (read-only root, ALL
 capabilities dropped, at most CHOWN/SETUID/SETGID added, no-new-privileges,
-no host network, no secrets, a v2 channel tag), the container becomes
+no host network, no secrets, a 2.x channel tag), the container becomes
 healthy, the agent runs as the template's user and group with no
 capabilities and no root group, the root filesystem cannot be written, and
 root-owned files left by older images are handed over. The entrypoint must
@@ -31,7 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PREFIX = "seawise-pkgtest-"
 ALLOWED_CAPS = {"CHOWN", "SETUID", "SETGID"}
 IMAGE_REPO = "ghcr.io/seawise-io/seawise-client"
-CHANNEL = re.compile(r"^(beta|stable|2|2\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))\Z")
+CHANNEL = re.compile(r"^(latest|beta|2|2\.(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))?)\Z")
 SECRET_NAME = re.compile(r"(PASSWORD|TOKEN|SECRET|KEY)", re.I)
 HEALTH_TIMEOUT = 90
 
@@ -188,7 +188,7 @@ def cleanup(image, folder):
 
 # Root-owned files and folders as an older image running as root leaves
 # them, under a root-owned 0700 data folder. machine.json marks it as a
-# SeaWise data folder.
+# Seawise.io data folder.
 SEED = """set -e
 echo '{"machine_id":"pkgtest","machine_name":"pkgtest","services":[]}' > /d/machine.json
 mkdir -p /d/legacy/nested
@@ -320,7 +320,7 @@ def refusals(image):
         cases = [(d, HARDENED + a, "") for d, a in REFUSED]
         cases += [("SEAWISE_DATA_DIR=" + d, ["-e", "SEAWISE_DATA_DIR=" + d, "-e", "PUID=99", "-e", "PGID=100"], "") for d in DATA_DIRS]
         cases.append(("root start without CHOWN/SETUID/SETGID", ["--read-only", "--cap-drop", "ALL", "-e", "PUID=99", "-e", "PGID=100"], ""))
-        cases.append(("a non-empty folder without SeaWise state", ["-e", "PUID=99", "-e", "PGID=100"], FOREIGN))
+        cases.append(("a non-empty folder without Seawise.io state", ["-e", "PUID=99", "-e", "PGID=100"], FOREIGN))
         for desc, extra, seed in cases:
             helper(image, folder, "rm -rf /d/* /d/.[!.]*; chown 1000:1000 /d; chmod 755 /d")
             if seed:
@@ -424,13 +424,12 @@ def readme_example():
     check(ports and all(p.startswith("127.0.0.1:") for p in ports), "docker run example publishes on 127.0.0.1 only %s" % ports)
 
 
-# The 1.x-era templates at the repository root stay on :latest, which moves
-# to v2 only when v2 is promoted; until then they must run the v2 image as
-# they are, host network included.
+# The templates at the repository root, published since 1.x, stay on
+# :latest, which runs the Agent.
 LEGACY = [
-    ("1.x unraid", load_unraid, "templates/seawise.xml"),
-    ("1.x compose", load_compose, "docker-compose.yml"),
-    ("1.x portainer", load_compose, "deploy/portainer/docker-compose.yml"),
+    ("root unraid", load_unraid, "templates/seawise.xml"),
+    ("root compose", load_compose, "docker-compose.yml"),
+    ("root portainer", load_compose, "deploy/portainer/docker-compose.yml"),
 ]
 
 
@@ -443,6 +442,7 @@ def legacy_templates(image):
         t = load(name.replace(" ", "-").replace(".", ""), os.path.join(root, path))
         check(t.image == IMAGE_REPO + ":latest", "%s: stays on :latest (%s)" % (name, t.image))
         check(not t.privileged, "%s: not privileged" % name)
+        check(t.network in ("", "bridge"), "%s: no host network" % name)
         run_template(t, image)
 
 

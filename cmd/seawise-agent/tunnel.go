@@ -66,7 +66,7 @@ func tunnelFactory(ts tunnelSetup) func() (agent.Tunnel, error) {
 		case ts.keys == nil:
 			return nil, notReady("device keystore unavailable")
 		case !enrol.Ready(ts.st.State(), ts.st.Secrets()):
-			return nil, notReady("enrolling this server to client v2")
+			return nil, notReady("enrolling this server for the Agent")
 		}
 		if _, err := ts.keys.Current(); err != nil {
 			if errors.Is(err, identity.ErrNoKey) {

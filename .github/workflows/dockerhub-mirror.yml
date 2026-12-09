@@ -1,5 +1,7 @@
-# Copies an already-released GHCR image to Docker Hub (same digest, no rebuild).
-# Use it for the newest release only: it also moves the major, minor and latest tags.
+# Copies an already released GHCR image to Docker Hub (same digest, no
+# rebuild) as :X.Y.Z, :X.Y and :X. A 2.x version also moves :latest; 1.x
+# never does. Run it for the newest release of a line only: it moves those
+# tags without checking what they point at now.
 
 name: Docker Hub mirror
 run-name: "Mirror ${{ inputs.version }} to Docker Hub"
@@ -8,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Released version to copy, without the v (e.g. 1.0.13)"
+        description: "Released version to copy, without the v (e.g. 2.0.1)"
         required: true
         type: string
 
@@ -34,7 +36,7 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 1.2.3"; exit 1; }
+          [[ "$VERSION" =~ ^[12]\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::version must be a 1.x or 2.x release like 2.0.1"; exit 1; }
           echo "MINOR=${VERSION%.*}" >> "$GITHUB_ENV"
           echo "MAJOR=${VERSION%%.*}" >> "$GITHUB_ENV"
 
@@ -51,16 +53,17 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          docker buildx imagetools create \
-            -t "$TARGET:$VERSION" -t "$TARGET:$MINOR" -t "$TARGET:$MAJOR" -t "$TARGET:latest" \
-            "$SOURCE:$VERSION"
+          set -euo pipefail
+          tags=(-t "$TARGET:$VERSION" -t "$TARGET:$MINOR" -t "$TARGET:$MAJOR")
+          if [ "$MAJOR" = 2 ]; then tags+=(-t "$TARGET:latest"); fi
+          docker buildx imagetools create "${tags[@]}" "$SOURCE:$VERSION"
           echo "DIGEST=$(docker buildx imagetools inspect "$TARGET:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)" >> "$GITHUB_ENV"
 
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - name: Sign image with cosign (keyless)
-        run: cosign sign --yes "$TARGET@$DIGEST"
+        run: cosign sign --yes --recursive "$TARGET@$DIGEST"
 
       - name: Sync README to Docker Hub
         uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
@@ -68,5 +71,5 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: seawiseinc/seawise-client
-          short-description: Share self-hosted apps with family and friends. No port forwarding. Client for Seawise.io
+          short-description: Share self-hosted apps with family and friends. No port forwarding. The Seawise.io Agent
           enable-url-completion: true

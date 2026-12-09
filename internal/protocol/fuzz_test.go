@@ -56,18 +56,6 @@ func mustB64(t *testing.T, s string) []byte {
 	return b
 }
 
-func FuzzFRPToken(f *testing.F) {
-	seedFromVectors(f, "frp_token.json")
-	f.Fuzz(func(t *testing.T, tok string) {
-		lookup := registryLookup(t, vecRegistry())
-		c, err := VerifyFRPToken(tok, vecServer1, lookup, vecNow, nil)
-		mustBeCoded(t, err)
-		if err == nil && (c.ServerID != vecServer1 || c.KeyID != vecKID("device-a")) {
-			t.Fatalf("accepted a token for %s/%s", c.ServerID, c.KeyID)
-		}
-	})
-}
-
 func FuzzKeySet(f *testing.F) {
 	seedFromVectors(f, "keyset.json")
 	roots := []ed25519.PublicKey{vecPub("root-primary"), vecPub("root-backup")}

@@ -1,6 +1,5 @@
 // Package protocol implements the signed formats in docs/device-protocol.md:
-// request proofs, frp login tokens, key rotation, key sets, instructions and
-// signed time. Verification is strict and reports stable error codes shared
+// request proofs, key rotation, key sets, instructions and signed time. Verification is strict and reports stable error codes shared
 // with the server's implementation through testdata/vectors.
 package protocol
 
@@ -13,27 +12,25 @@ import (
 type Code string
 
 const (
-	CodeTooLarge       Code = "too_large"
-	CodeMalformed      Code = "malformed"
-	CodeBadAlg         Code = "bad_alg"
-	CodeBadTyp         Code = "bad_typ"
-	CodeBadKey         Code = "bad_key"
-	CodeBadSignature   Code = "bad_signature"
-	CodeUnknownKey     Code = "unknown_key"
-	CodeKeyRevoked     Code = "key_revoked"
-	CodeWrongKeyRole   Code = "wrong_key_role"
-	CodeWrongServer    Code = "wrong_server"
-	CodeExpired        Code = "expired"
-	CodeNotYetValid    Code = "not_yet_valid"
-	CodeBeforeKeyValid Code = "before_key_valid"
-	CodeReplayed       Code = "replayed"
-	CodeWrongHTM       Code = "wrong_htm"
-	CodeWrongHTU       Code = "wrong_htu"
-	CodeBodyMismatch   Code = "body_mismatch"
-	CodeBadNonce       Code = "bad_nonce"
-	CodeNonceMismatch  Code = "nonce_mismatch"
-	CodeRollback       Code = "rollback"
-	CodeRunConflict    Code = "run_conflict"
+	CodeTooLarge      Code = "too_large"
+	CodeMalformed     Code = "malformed"
+	CodeBadAlg        Code = "bad_alg"
+	CodeBadTyp        Code = "bad_typ"
+	CodeBadKey        Code = "bad_key"
+	CodeBadSignature  Code = "bad_signature"
+	CodeUnknownKey    Code = "unknown_key"
+	CodeKeyRevoked    Code = "key_revoked"
+	CodeWrongKeyRole  Code = "wrong_key_role"
+	CodeWrongServer   Code = "wrong_server"
+	CodeExpired       Code = "expired"
+	CodeNotYetValid   Code = "not_yet_valid"
+	CodeReplayed      Code = "replayed"
+	CodeWrongHTM      Code = "wrong_htm"
+	CodeWrongHTU      Code = "wrong_htu"
+	CodeBodyMismatch  Code = "body_mismatch"
+	CodeBadNonce      Code = "bad_nonce"
+	CodeNonceMismatch Code = "nonce_mismatch"
+	CodeRollback      Code = "rollback"
 
 	// CodeInvalidProof is what a server reports for an unknown key or a bad
 	// signature, so a response does not reveal whether a key is registered.

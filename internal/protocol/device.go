@@ -14,12 +14,6 @@ const (
 	StatusRevoked = "revoked"
 )
 
-// FRPTokenLifetime is how long an frp login token is accepted after iat.
-// The agent mints tokens itself and re-mints at half life, so the lifetime
-// only bounds the use of a stolen token; 72 hours still tolerates a weekend
-// without signed time on a device with a drifting clock.
-const FRPTokenLifetime = 72 * 3600
-
 // RegistryEntry is what a verifier knows about a device key.
 type RegistryEntry struct {
 	ServerID  string
@@ -28,82 +22,6 @@ type RegistryEntry struct {
 	Status string
 	// ValidFrom is when the key was registered (unix seconds).
 	ValidFrom int64
-}
-
-// FRPClaims are the claims of an frp login token.
-type FRPClaims struct {
-	ServerID string `json:"server_id"`
-	KeyID    string `json:"key_id"`
-	IAT      int64  `json:"iat"`
-	RunID    string `json:"run_id"`
-}
-
-var frpMembers = []string{"server_id", "key_id", "iat", "run_id"}
-
-func (c *FRPClaims) check() error {
-	if err := checkServerID(c.ServerID); err != nil {
-		return err
-	}
-	if err := checkTime("iat", c.IAT); err != nil {
-		return err
-	}
-	return checkID("run_id", c.RunID)
-}
-
-// NewFRPToken mints an frp login token with the device key.
-func NewFRPToken(s crypto.Signer, serverID, runID string, iat int64) (string, error) {
-	pub, err := signerPublic(s)
-	if err != nil {
-		return "", err
-	}
-	c := FRPClaims{ServerID: serverID, KeyID: KeyID(pub), IAT: iat, RunID: runID}
-	if err := c.check(); err != nil {
-		return "", err
-	}
-	return signJWS(s, TypFRP, false, c)
-}
-
-// VerifyFRPToken checks a login token presented by loginServerID. lookup
-// returns the registry entry for a key ID. runConflict reports whether the
-// server has a live session under a different run_id; it may be nil only
-// where sessions are not tracked (tests).
-func VerifyFRPToken(token, loginServerID string, lookup func(kid string) (RegistryEntry, bool), now int64, runConflict func(serverID, runID string) bool) (*FRPClaims, error) {
-	t, err := parseJWS(token, TypFRP, "kid", maxTokenSize)
-	if err != nil {
-		return nil, err
-	}
-	e, err := registryKey(t, lookup)
-	if err != nil {
-		return nil, err
-	}
-	if e.Status != StatusActive {
-		return nil, fail(CodeKeyRevoked, "key is not active")
-	}
-	var c FRPClaims
-	if err := decodeObject(t.payload, &c, frpMembers); err != nil {
-		return nil, err
-	}
-	if err := c.check(); err != nil {
-		return nil, err
-	}
-	if c.KeyID != t.kid {
-		return nil, fail(CodeMalformed, "key_id differs from kid")
-	}
-	if c.ServerID != e.ServerID || c.ServerID != loginServerID {
-		return nil, fail(CodeWrongServer, "token is for another server")
-	}
-	switch {
-	case c.IAT > now+leewaySec:
-		return nil, fail(CodeNotYetValid, "iat is in the future")
-	case now-c.IAT > FRPTokenLifetime:
-		return nil, fail(CodeExpired, "token older than its lifetime")
-	case c.IAT < e.ValidFrom-leewaySec:
-		return nil, fail(CodeBeforeKeyValid, "token issued before the key was registered")
-	}
-	if runConflict != nil && runConflict(c.ServerID, c.RunID) {
-		return nil, fail(CodeRunConflict, "server has a live session from another run")
-	}
-	return &c, nil
 }
 
 // registryKey finds the signing key of t and verifies the signature. Status

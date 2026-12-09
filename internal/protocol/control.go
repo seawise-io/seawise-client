@@ -33,7 +33,7 @@ type InstructionArgs struct {
 	Seq int64 `json:"seq,omitempty"`
 }
 
-// Instruction is a signed instruction from SeaWise to one agent.
+// Instruction is a signed instruction from Seawise.io to one agent.
 type Instruction struct {
 	InsID    string          `json:"ins_id"`
 	ServerID string          `json:"server_id"`

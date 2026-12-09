@@ -1,6 +1,6 @@
 # Device protocol
 
-This document defines the formats the agent uses to prove its identity to the SeaWise control plane and edges, and to check what SeaWise sends back. It is normative for the agent (`internal/protocol`) and for any server that talks to it. Test vectors in `testdata/vectors/` cover every rule below; an implementation is conformant when it produces the expected result for every case.
+This document defines the formats the agent uses to prove its identity to the Seawise.io control plane and edges, and to check what Seawise.io sends back. It is normative for the agent (`internal/protocol`) and for any server that talks to it. Test vectors in `testdata/vectors/` cover every rule below; an implementation is conformant when it produces the expected result for every case.
 
 The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
@@ -49,7 +49,6 @@ Any other header member (for example `crit`, `jku`, `x5u`, `b64`) MUST be reject
 | Format | `typ` | Key member | Signed by |
 |---|---|---|---|
 | Request proof | `dpop+jwt` | `jwk` | device key |
-| frp login token | `sw-frp+jwt` | `kid` | device key |
 | Key rotation | `sw-rotate+jwt` / `sw-rotate-pop+jwt` | `kid` | old / new device key |
 | Key set | `sw-keyset+jwt` | `kid` | root key |
 | Instruction | `sw-instr+jwt` | `kid` | control key from the key set |
@@ -76,7 +75,7 @@ HTTPS requests from the agent to the control plane carry a proof of possession o
 
 **Canonical URL:** lower-case scheme and host, the port omitted when it is the scheme default, the path as sent (`/` when empty), then `?` and the query exactly as sent (raw, not decoded or reordered) when the request has one, no userinfo or fragment. Unlike RFC 9449, the query is covered, so a proof for one query string cannot be used with another. The verifier computes the canonical form of the URL it received the request on and compares it byte for byte with `htu`; a server behind a proxy rebuilds the public URL, including the raw query, before comparing.
 
-**Verification order:** size; segments and base64url; header (`alg`, `typ`, `jwk`); signature with the `jwk`; claims; `htm`; `htu`; `body_sha256`; `nonce`; replay. Error codes in §10.
+**Verification order:** size; segments and base64url; header (`alg`, `typ`, `jwk`); signature with the `jwk`; claims; `htm`; `htu`; `body_sha256`; `nonce`; replay. Error codes in §9.
 
 **Nonces.** The server issues a nonce in the `DPoP-Nonce` response header, valid for at most 5 minutes and rotated. A request whose nonce is missing, unknown or expired gets `401` with `WWW-Authenticate: DPoP error="use_dpop_nonce"` and a fresh `DPoP-Nonce`; the agent retries once with it. The agent always keeps the newest nonce it has seen.
 
@@ -86,28 +85,7 @@ HTTPS requests from the agent to the control plane carry a proof of possession o
 
 **Calls over the tunnel.** While a tunnel session is up (its `HelloAck` and first route set verified), the agent sends app registration, app deletion, the app list, health reports and the signed heartbeat as a `DeviceCall` on stream 0 instead of HTTPS. The call carries the proof for its HTTPS twin (same method, canonical URL under the API origin, same body), so the device API verifies it exactly as over HTTPS and the edge cannot change it. Register and delete calls carry the same 128-bit idempotency key on every attempt and on both paths (over HTTPS as `Idempotency-Key`, 32 lower-case hex); the device API returns the stored answer for a repeat. A call without a result on stream 0 (`UNAVAILABLE`, a timeout, the session closing) is sent again over HTTPS under the same key. The agent never acts on a relayed answer that would remove an app; it confirms it with an HTTPS list first. Pairing and enrolment use HTTPS only. One signer proves every call, so the newest nonce from either path goes into the next proof.
 
-## 5. frp login token
-
-The agent mints its own login token for the tunnel server. It is placed in the frp login metadata and verified by the edge against the device registry, so no control-plane call is needed to reconnect.
-
-**Header:** `{"alg":"EdDSA","typ":"sw-frp+jwt","kid":<device key ID>}`.
-
-**Claims** (all required, no others): `server_id`, `key_id` (equal to the header `kid`), `iat`, `run_id` (random per agent start).
-
-**Lifetime.** A token is accepted for 72 hours after `iat`. The agent mints it with its own key and re-mints it at half life, so no control-plane call is needed; the lifetime bounds the use of a stolen token while tolerating a few days without signed time on a device whose clock drifts.
-
-**Sessions.** The edge records the `run_id` of each live session per server. A login whose `run_id` differs from that of a live session for the same server is refused (`run_conflict`) and raised as possible key theft; the same `run_id` may reconnect. An agent that restarts gets a new `run_id` and retries with backoff until the edge has dropped the old session.
-
-**Verification.** The verifier looks up the header `kid` in its device registry (public key, server, status, `valid_from`) and:
-1. rejects the token if the registry has no such key (`unknown_key`);
-2. verifies the signature, then rejects a key that is not `active` (`key_revoked`);
-3. rejects it if `key_id` differs from `kid` (`malformed`), or `server_id` is not the key's server or not the server named in the login (`wrong_server`);
-4. rejects `iat` more than 300 seconds in the future (`not_yet_valid`), older than 72 hours (`expired`), or more than 300 seconds before the key's `valid_from` (`before_key_valid`);
-5. rejects a `run_id` that conflicts with a live session (`run_conflict`).
-
-The agent re-mints the token when it passes half its life. Revoking a device is a registry change; tokens do not need to expire for it to take effect.
-
-## 6. Key rotation
+## 5. Key rotation
 
 The agent may replace its device key at any time. A rotation is a JSON object with two tokens over the **same** payload segment:
 
@@ -123,7 +101,7 @@ The agent may replace its device key at any time. A rotation is a JSON object wi
 
 **Retries.** Once a rotation is accepted the old key is retired, so any later rotation signed by it, including a byte-identical retry after a lost response, is refused (`key_revoked`). The agent recovers as below.
 
-**Agent recovery.** The agent keeps the new key as pending until the server confirms it, and uses the pending key's creation time as `iat`. If the agent stops after the server accepted the rotation but before it recorded that, the old key is retired: a retried rotation gets `key_revoked`, and the signed state for the old key reports the device as revoked. The agent then sends a signed heartbeat (§9) proved by the pending key. If the signed state it gets back names that key and is active, the pending key becomes current and the agent reconnects. Otherwise it keeps the current key, shows the revoked state, and proves the pending key again with backoff while one is pending.
+**Agent recovery.** The agent keeps the new key as pending until the server confirms it, and uses the pending key's creation time as `iat`. If the agent stops after the server accepted the rotation but before it recorded that, the old key is retired: a retried rotation gets `key_revoked`, and the signed state for the old key reports the device as revoked. The agent then sends a signed heartbeat (§8) proved by the pending key. If the signed state it gets back names that key and is active, the pending key becomes current and the agent reconnects. Otherwise it keeps the current key, shows the revoked state, and proves the pending key again with backoff while one is pending.
 
 ### 6.1 Enrolment of a 1.x server
 
@@ -146,9 +124,9 @@ An unpaired agent pairs through the device flow with a key generated for that pa
 
 The owner types the user code on Seawise.io; the agent never puts the code in a link. The agent shows the key fingerprint (§2) for support. The agent sends no 1.x token and never uses the 1.x pairing calls.
 
-## 7. Key set
+## 6. Key set
 
-The keys the agent trusts for SeaWise signatures are published as a key set signed by an offline root key. The agent pins two root public keys, a primary and a backup kept apart; a key set signed by either is valid.
+The keys the agent trusts for Seawise.io signatures are published as a key set signed by an offline root key. The agent pins two root public keys, a primary and a backup kept apart; a key set signed by either is valid.
 
 **Header:** `{"alg":"EdDSA","typ":"sw-keyset+jwt","kid":<root key ID>}`.
 
@@ -164,9 +142,9 @@ The keys the agent trusts for SeaWise signatures are published as a key set sign
 
 **Key lookup.** A token signed with a key from the set is accepted only if the key ID is in the set (`unknown_key`), its role matches the format (`wrong_key_role`), and its status is `active` or `next` (`key_revoked`).
 
-## 8. Instructions
+## 7. Instructions
 
-SeaWise asks the agent to do something it cannot undo (unpair, delete or disable an app, change visitor-token enforcement) only through a signed instruction. The agent never infers deletion from absence.
+Seawise.io asks the agent to do something it cannot undo (unpair, delete or disable an app, change visitor-token enforcement) only through a signed instruction. The agent never infers deletion from absence.
 
 **Header:** `{"alg":"EdDSA","typ":"sw-instr+jwt","kid":<control key ID>}`.
 
@@ -179,11 +157,11 @@ SeaWise asks the agent to do something it cannot undo (unpair, delete or disable
 | `disable_app` | `{"local_id": <1-64 characters>}` |
 | `set_visitor_enforcement` | `{"mode": "observe" \| "enforce", "seq": n}`; `seq` is a positive safe integer, higher for each later mode change and the same in every copy |
 
-**Verification:** key lookup with role `control`; signature; `server_id` is this agent's (`wrong_server`); `iat` not more than 300 seconds ahead (`not_yet_valid`) and `exp` not more than 300 seconds behind (`expired`) the agent's corrected clock (§9); `ins_id` not already executed (`replayed`).
+**Verification:** key lookup with role `control`; signature; `server_id` is this agent's (`wrong_server`); `iat` not more than 300 seconds ahead (`not_yet_valid`) and `exp` not more than 300 seconds behind (`expired`) the agent's corrected clock (§8); `ins_id` not already executed (`replayed`).
 
 **Repetition.** The agent acts on an instruction only after it holds two valid copies with the same `ins_id`, `op` and `args` whose `iat` values are at least 600 seconds apart. It acts only while its signed update metadata is unexpired. It binds each `ins_id` to its first `op` and `args` (another content is refused), keeps at most 24 copies of one `ins_id`, and remembers executed `ins_id` values, answering later copies as replays. An `op` outside the table is refused, never ignored. `disable_app` is answered `unsupported` until the agent holds the state it changes. A `set_visitor_enforcement` whose `seq` is not above the one the agent stored is refused (`superseded`), so a late copy of an older mode change never undoes a newer one.
 
-## 9. Signed time
+## 8. Signed time
 
 Many small devices have no real-time clock. The agent corrects its clock only from time signed by a control key, never from the edge or from TLS.
 
@@ -203,7 +181,7 @@ The agent sends a fresh `nonce` (an identifier as in §1) with each heartbeat. T
 
 The local UI reports the clock as wrong when the system clock is more than 300 seconds from signed time, or, before signed time arrives, when there is a floor and the system clock is implausible or more than 300 seconds behind it; with an implausible clock and no floor it says it is waiting for signed time.
 
-## 10. Error codes
+## 9. Error codes
 
 Verifiers report the first failing rule with one of these codes. The vectors assert them.
 
@@ -221,17 +199,15 @@ Verifiers report the first failing rule with one of these codes. The vectors ass
 | `wrong_server` | Token names another server |
 | `expired` | Past its lifetime |
 | `not_yet_valid` | Issued in the future beyond the leeway |
-| `before_key_valid` | frp token issued before the key was registered |
 | `replayed` | `jti` or `ins_id` already used |
 | `wrong_htm` / `wrong_htu` | Proof does not match the request method or URL |
 | `body_mismatch` | Proof does not match the request body |
 | `bad_nonce` | Proof nonce is missing, unknown or expired |
 | `nonce_mismatch` | Signed time does not echo the agent's nonce |
 | `rollback` | Key set older than the one already accepted |
-| `run_conflict` | frp login from another run while a session is live |
 
 **Codes on the wire.** A server reports `unknown_key` and `bad_signature` to the client as one code, `invalid_proof`, so a response does not reveal whether a key is registered; the detailed code is for its logs. Every other code is sent as is. Each vector lists the wire code as `wire`.
 
-## 11. Test vectors
+## 10. Test vectors
 
 `testdata/vectors/*.json` hold one file per format. `enrol.json` uses the control plane's layout (`input` and `wire` are objects) and is kept identical to its copy there. **The keys in them are derived from published seeds and are for tests only.** Each file lists its keys (seed, public key, key ID, fingerprint) and its cases; each case has `name`, `input`, `context` (the verifier's state: request, registry, pinned roots, key set, time, seen identifiers), `expect` (`ok` or an error code) and, for valid cases, `result`. The Go tests regenerate the files and fail if they differ from the committed copies.

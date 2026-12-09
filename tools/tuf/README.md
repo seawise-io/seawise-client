@@ -23,8 +23,8 @@ first and `timestamp.json` last. The host must serve them without
 redirects; the agent does not follow redirects.
 
 Targets: `keyset.json` (signing keys the agent trusts) and
-`release/stable.json`, `release/beta.json` (release manifests, same format
-as `release/stable.json` described in `release/README.md`).
+`release/stable.json`, `release/beta.json` (release manifests with the keys
+`channel`, `image`, `version`, `digest` and `expires`).
 
 ## Roles
 
@@ -32,8 +32,8 @@ as `release/stable.json` described in `release/README.md`).
 |---|---|---|---|
 | root | three, threshold 2 (at least threshold + 1) | offline, apart | 365 days |
 | targets | one | offline | 120 days |
-| snapshot | one | SeaWise publishing job | 14 days |
-| timestamp | one | SeaWise publishing job | 14 days |
+| snapshot | one | Seawise.io publishing job | 14 days |
+| timestamp | one | Seawise.io publishing job | 14 days |
 
 Two of the three root keys sign every new root, so a single stolen root key
 cannot, and losing one root key does not need a client release. The tool
@@ -42,7 +42,7 @@ least one key more than its threshold. A new root must be signed by a
 threshold of the current root keys and of its own root keys.
 
 Expired metadata only stops update notices and signed instructions. It
-never stops tunnels: the last verified key set stays in use, and nothing
+never stops the connection to Seawise.io: the last verified key set stays in use, and nothing
 stored is deleted.
 
 ## Commands
@@ -71,7 +71,7 @@ tuf verify -metadata-only -dir repo -root internal/updatecheck/root/production.j
 
 `pull` verifies the repository from the pinned root (`-root`) before
 writing: the root chain, signatures, thresholds, versions, lengths and
-hashes. Snapshot and timestamp metadata are signed only by the SeaWise
+hashes. Snapshot and timestamp metadata are signed only by the Seawise.io
 publishing job; this tool holds no online key. Versioned and
 content-addressed files are created once and never replaced; only
 `metadata/timestamp.json` is. Keys are files (`0600`) or `env:NAME` with

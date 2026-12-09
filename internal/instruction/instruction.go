@@ -1,5 +1,5 @@
 // Package instruction verifies and carries out instructions signed by a
-// SeaWise control key: only allowlisted ops, only for this server, only
+// Seawise.io control key: only allowlisted ops, only for this server, only
 // after two copies issued at least 600 s apart while the TUF metadata is
 // fresh, and never twice.
 package instruction

@@ -10,6 +10,9 @@ on:
       - "tools/a11y/package-lock.json"
       - ".github/licences.json"
       - ".github/scripts/check-licences.py"
+      - ".github/scripts/third-party-notices.py"
+      - ".github/scripts/test_third_party_notices.py"
+      - "THIRD_PARTY_NOTICES.txt"
       - ".github/workflows/licences.yml"
   pull_request:
     branches: [main]
@@ -20,6 +23,9 @@ on:
       - "tools/a11y/package-lock.json"
       - ".github/licences.json"
       - ".github/scripts/check-licences.py"
+      - ".github/scripts/third-party-notices.py"
+      - ".github/scripts/test_third_party_notices.py"
+      - "THIRD_PARTY_NOTICES.txt"
       - ".github/workflows/licences.yml"
   workflow_dispatch:
   workflow_call:
@@ -45,13 +51,22 @@ jobs:
           go-version: '1.26.11'
 
       - name: Unit tests
-        run: python3 -m unittest discover -s .github/scripts -p 'test_check_licences.py'
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 
       - name: Check dependency licences
         run: |
           go mod download
           go list -deps -test -f '{{with .Module}}{{if not .Main}}{"Path":"{{.Path}}","Version":"{{.Version}}","Dir":"{{.Dir}}"}{{end}}{{end}}' ./... \
             | sort -u | python3 .github/scripts/check-licences.py
+
+      # The Agent image ships this file; regenerate it with make notices.
+      - name: Check third-party notices are current
+        run: |
+          set -o pipefail
+          { go list -deps -f '{{with .Module}}{{if not .Main}}{"Path":"{{.Path}}","Version":"{{.Version}}","Dir":"{{.Dir}}"}{{end}}{{end}}' ./cmd/seawise-agent
+            printf '{"Path":"std","Version":"%s","Dir":"%s"}\n' "$(go env GOVERSION)" "$(go env GOROOT)"
+          } | python3 .github/scripts/third-party-notices.py THIRD_PARTY_NOTICES.txt
+          git diff --exit-code THIRD_PARTY_NOTICES.txt || { echo "::error::THIRD_PARTY_NOTICES.txt is out of date: run make notices"; exit 1; }
 
       - name: Check accessibility tool licences
         working-directory: tools/a11y

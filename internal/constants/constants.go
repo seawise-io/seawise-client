@@ -21,8 +21,8 @@ const (
 	// PostReconnectHealthCheckDelay gives the network a moment to settle after
 	// a successful reconnect before probing service health.
 	PostReconnectHealthCheckDelay = 5 * time.Second
-	// SupersededRestartDelay throttles the FRP restart after the server reports
-	// connection_id supersede. Avoids tight reconnect loops when two clients race.
+	// SupersededRestartDelay throttles the 1.x reconnect after the server
+	// reports connection_id supersede, so two racing installs do not loop.
 	SupersededRestartDelay = 2 * time.Second
 )
 
@@ -44,12 +44,12 @@ const (
 	DockerHostInternal = "host.docker.internal"
 )
 
-// FRP defaults
+// Connection defaults and request size limits
 const (
 	DefaultFRPServerPort = 7000
 	DefaultSubdomainHost = "seawise.dev"
 	MaxRequestBodySize   = 1024 // 1KB
-	MaxAuthBodySize      = 4096 // 4KB — larger for password payloads
+	MaxAuthBodySize      = 4096 // 4KB, larger for password payloads
 )
 
 var AllowedFRPDomains = allowedFRPDomains

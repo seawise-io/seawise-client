@@ -1,14 +1,15 @@
 # Release: runs only on version tag push (v*), tags must be on main.
 #
 # v1.X.Y tags: test, build and release jobs publish :<semver>,
-#   :<major>.<minor> and :latest from Dockerfile. v1.X.Y-pre publishes
-#   :<semver> only. Also pushed to Docker Hub when its secrets exist.
-# v2.X.Y tags: build-v2 and release-v2 publish the seawise-agent image
-#   (Dockerfile.agent) as :2.X.Y, :2 and :beta; v2.X.Y-pre as :2.X.Y-pre
-#   and :beta only. The image is pushed by digest, scanned, signed and
-#   attested (SBOM, SLSA provenance) before any tag points at it, and :2
-#   and :beta never move to a lower version. :stable moves only through
-#   promote-stable.yml.
+#   :<major>.<minor> and :<major> from Dockerfile. v1.X.Y-pre publishes
+#   :<semver> only. v1 never moves :latest. Also pushed to Docker Hub when
+#   its secrets exist.
+# v2.X.Y tags: build-v2 and release-v2 publish the Agent image
+#   (Dockerfile.agent) as :2.X.Y, :2.X, :2, :beta and :latest, and mark the
+#   GitHub release as latest; v2.X.Y-pre publishes :2.X.Y-pre and :beta
+#   only. The image is pushed by digest, scanned, signed and attested (SBOM,
+#   SLSA provenance) before any tag points at it, and no channel tag ever
+#   moves to a lower version.
 # Any other v* tag fails in classify.
 # All 3rd-party actions pinned to exact commit SHAs.
 
@@ -135,7 +136,6 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}},enable=${{ needs.classify.outputs.prerelease == 'false' }}
             type=semver,pattern={{major}},enable=${{ needs.classify.outputs.prerelease == 'false' }}
-            type=raw,value=latest,enable=${{ needs.classify.outputs.prerelease == 'false' }}
           labels: |
             org.opencontainers.image.title=Seawise.io Client
             org.opencontainers.image.url=https://seawise.io
@@ -201,6 +201,8 @@ jobs:
           short-description: Share self-hosted apps with family and friends. No port forwarding. Client for Seawise.io
           enable-url-completion: true
 
+  # 1.x releases are never the latest GitHub release: 1.x clients read
+  # releases/latest for their update notice, which points at 2.x.
   release:
     needs: build
     runs-on: ubuntu-latest
@@ -211,6 +213,7 @@ jobs:
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           generate_release_notes: true
+          make_latest: "false"
 
   build-v2:
     needs: [classify, test]
@@ -262,6 +265,23 @@ jobs:
           outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
           provenance: mode=max
           sbom: true
+          # Labels come from Dockerfile.agent. Multi-arch images: GHCR reads
+          # the description from the index annotations.
+          annotations: |
+            index:org.opencontainers.image.title=Seawise.io Agent
+            index:org.opencontainers.image.description=Shares your self-hosted apps through Seawise.io. No port forwarding.
+            index:org.opencontainers.image.vendor=Seawise.io
+            index:org.opencontainers.image.url=https://seawise.io
+            index:org.opencontainers.image.documentation=https://docs.seawise.io
+            index:org.opencontainers.image.source=https://github.com/seawise-io/seawise-client
+            index:org.opencontainers.image.licenses=MIT
+            manifest:org.opencontainers.image.title=Seawise.io Agent
+            manifest:org.opencontainers.image.description=Shares your self-hosted apps through Seawise.io. No port forwarding.
+            manifest:org.opencontainers.image.vendor=Seawise.io
+            manifest:org.opencontainers.image.url=https://seawise.io
+            manifest:org.opencontainers.image.documentation=https://docs.seawise.io
+            manifest:org.opencontainers.image.source=https://github.com/seawise-io/seawise-client
+            manifest:org.opencontainers.image.licenses=MIT
           build-args: |
             VERSION=v${{ needs.classify.outputs.version }}
             SOURCE_DATE_EPOCH=${{ steps.source-date.outputs.epoch }}
@@ -331,8 +351,9 @@ jobs:
             cosign attest --yes --type "$type" --predicate "$out" "${REGISTRY}/${IMAGE_NAME}@${pdigest}"
           done
 
-      # A channel tag never moves to a lower version than the image it
-      # points at now (read from that image's version label).
+      # A channel tag (every tag but the exact version) never moves to a
+      # lower version than the image it points at now, read from that
+      # image's version label.
       - name: Tag image
         env:
           DIGEST: ${{ steps.build-and-push.outputs.digest }}
@@ -341,29 +362,29 @@ jobs:
           args=()
           for t in $TAGS; do
             case "$t" in
-              latest|1|1.*) echo "::error::refusing to tag a v2 image :$t"; exit 1 ;;
-              2|beta)
-                if ! docker buildx imagetools inspect "${REGISTRY}/${IMAGE_NAME}:${t}" > /dev/null 2> inspect.err; then
-                  if grep -qi 'not found' inspect.err; then
-                    echo ":$t does not exist yet"
-                  else
-                    cat inspect.err
-                    exit 1
-                  fi
-                else
-                  current=$(docker buildx imagetools inspect "${REGISTRY}/${IMAGE_NAME}:${t}" \
-                    --format '{{ index (index .Image "linux/amd64").Config.Labels "org.opencontainers.image.version" }}')
-                  python3 .github/scripts/release-channel.py check-advance --new "$VERSION" --current "$current"
-                fi
-                ;;
+              1|1.*) echo "::error::refusing to tag a v2 image :$t"; exit 1 ;;
             esac
+            if [ "$t" != "$VERSION" ]; then
+              if ! docker buildx imagetools inspect "${REGISTRY}/${IMAGE_NAME}:${t}" > /dev/null 2> inspect.err; then
+                if grep -qi 'not found' inspect.err; then
+                  echo ":$t does not exist yet"
+                else
+                  cat inspect.err
+                  exit 1
+                fi
+              else
+                current=$(docker buildx imagetools inspect "${REGISTRY}/${IMAGE_NAME}:${t}" \
+                  --format '{{ index (index .Image "linux/amd64").Config.Labels "org.opencontainers.image.version" }}')
+                python3 .github/scripts/release-channel.py check-advance --new "$VERSION" --current "$current"
+              fi
+            fi
             args+=(-t "${REGISTRY}/${IMAGE_NAME}:${t}")
           done
           docker buildx imagetools create "${args[@]}" "${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
           echo "Published ${DIGEST} as: ${TAGS}" >> "$GITHUB_STEP_SUMMARY"
 
-  # Never marked as the latest GitHub release: v1 clients read
-  # releases/latest for their update notice.
+  # A final 2.x release is the latest GitHub release, so the update notice
+  # of 1.x clients (which read releases/latest) points at it.
   release-v2:
     needs: [classify, build-v2]
     runs-on: ubuntu-latest
@@ -375,9 +396,9 @@ jobs:
         with:
           generate_release_notes: true
           prerelease: ${{ needs.classify.outputs.prerelease == 'true' }}
-          make_latest: "false"
+          make_latest: ${{ needs.classify.outputs.prerelease == 'true' && 'false' || 'true' }}
           body: |
-            Client v2 image `${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.build-v2.outputs.digest }}`, published under the tags: ${{ needs.classify.outputs.tags }}.
+            Agent image `${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.build-v2.outputs.digest }}`, published under the tags: ${{ needs.classify.outputs.tags }}.
 
             Verify:
             ```

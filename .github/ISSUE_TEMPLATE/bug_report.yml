@@ -1,12 +1,12 @@
 name: Bug report
-description: Something in the client isn't working
+description: Something in the Agent isn't working
 labels: [bug]
 body:
   - type: input
     id: version
     attributes:
-      label: Client version
-      description: Shown in the web UI footer, or `docker inspect ghcr.io/seawise-io/seawise-client:latest`
+      label: Agent version
+      description: Shown in the web UI under Settings, or run `docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' seawise`
     validations:
       required: true
   - type: dropdown

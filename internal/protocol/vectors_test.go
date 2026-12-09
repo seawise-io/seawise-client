@@ -179,21 +179,6 @@ func TestVectorsVerify(t *testing.T) {
 			checkCase(t, c, res, err)
 		}
 	})
-	t.Run("frp_token", func(t *testing.T) {
-		for _, c := range loadVectors(t, "frp_token.json").Cases {
-			ctx := ctxOf[frpContext](t, c)
-			conflict := func(server, run string) bool {
-				for _, l := range ctx.LiveRuns {
-					if l.ServerID == server && l.RunID != run {
-						return true
-					}
-				}
-				return false
-			}
-			r, err := VerifyFRPToken(c.Input, ctx.LoginServerID, registryLookup(t, ctx.Registry), ctx.Now, conflict)
-			checkCase(t, c, r, err)
-		}
-	})
 	t.Run("rotation", func(t *testing.T) {
 		for _, c := range loadVectors(t, "rotation.json").Cases {
 			ctx := ctxOf[rotationContext](t, c)
@@ -264,8 +249,8 @@ func TestVectorsCoverEveryCode(t *testing.T) {
 		}
 	}
 	for _, code := range []Code{CodeTooLarge, CodeMalformed, CodeBadAlg, CodeBadTyp, CodeBadKey, CodeBadSignature, CodeUnknownKey,
-		CodeKeyRevoked, CodeWrongKeyRole, CodeWrongServer, CodeExpired, CodeNotYetValid, CodeBeforeKeyValid, CodeReplayed,
-		CodeWrongHTM, CodeWrongHTU, CodeBodyMismatch, CodeBadNonce, CodeNonceMismatch, CodeRollback, CodeRunConflict} {
+		CodeKeyRevoked, CodeWrongKeyRole, CodeWrongServer, CodeExpired, CodeNotYetValid, CodeReplayed,
+		CodeWrongHTM, CodeWrongHTU, CodeBodyMismatch, CodeBadNonce, CodeNonceMismatch, CodeRollback} {
 		if !seen[string(code)] {
 			t.Errorf("no vector expects %s", code)
 		}

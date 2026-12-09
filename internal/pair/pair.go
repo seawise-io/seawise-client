@@ -527,11 +527,11 @@ func (p *Pairer) complete(ctx context.Context, at *attempt) (bool, time.Duration
 	}
 	if err := p.save(at, r); err != nil {
 		if errors.Is(err, ErrPaired) {
-			p.finish(at, StateFailed, "This client was paired another way meanwhile.")
+			p.finish(at, StateFailed, "This Agent was paired another way meanwhile.")
 			return true, 0
 		}
 		if errors.Is(err, errNotReconnectable) {
-			p.finish(at, StateFailed, "This client can use its account again, so the pairing was not stored.")
+			p.finish(at, StateFailed, "This Agent can use its account again, so the pairing was not stored.")
 			return true, 0
 		}
 		p.log.Error("store pairing", "error", err)

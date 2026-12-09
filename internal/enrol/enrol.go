@@ -214,7 +214,7 @@ func (e *Enroller) Step(ctx context.Context) time.Duration {
 		if err != nil {
 			return e.fail("store: " + err.Error())
 		}
-		e.log.Info("enrolling this server to client v2")
+		e.log.Info("enrolling this server for the Agent")
 		return 0
 	}
 	if rec.Hold != "" && !firstStep && rec.HoldAt != nil {

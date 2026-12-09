@@ -1,5 +1,6 @@
 # Binaries
-seawise-client
+/seawise
+/seawise-agent
 *.exe
 dist/
 
@@ -19,7 +20,6 @@ Thumbs.db
 # Config and data
 .seawise-data/
 *.toml
-!frpc.toml.example
 
 # Environment
 .env
