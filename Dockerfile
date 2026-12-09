@@ -1,5 +1,5 @@
-# Build stage — use latest 1.26 patch for security fixes
-FROM golang:1.26-alpine AS builder
+# Build stage: pinned by digest; bump with go.mod's toolchain version
+FROM golang:1.26.11-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS builder
 
 WORKDIR /app
 
@@ -8,6 +8,7 @@ RUN apk add --no-cache git
 
 # Copy dependency files first for caching
 COPY go.mod go.sum ./
+COPY tunnelwire/go.mod tunnelwire/go.sum ./tunnelwire/
 
 # Download dependencies
 RUN go mod download

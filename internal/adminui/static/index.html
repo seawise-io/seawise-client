@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Seawise.io Agent</title>
+<link rel="icon" type="image/svg+xml" href="/static/agent-favicon-black.svg" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/svg+xml" href="/static/agent-favicon-white.svg" media="(prefers-color-scheme: dark)">
+<link rel="preload" href="/static/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<p id="message" class="toast" role="status" aria-live="polite"></p>
+
+<div id="auth" class="auth" hidden>
+<div class="dots dots-auth" aria-hidden="true"></div>
+<main class="auth-inner">
+<p class="lockup lockup-center"><img src="/static/seawise-logo.svg" alt="Seawise.io" width="103" height="20"><span class="lockup-rule" aria-hidden="true"></span><span class="lockup-word">Agent</span></p>
+
+<form id="setup" class="auth-card" hidden>
+<p class="step">Step 1 of 4</p>
+<h2 tabindex="-1">Set a password</h2>
+<p class="lead">This password protects this page on your network. You will use it each time you open the Agent.</p>
+<label class="label" for="setup-password">New password</label>
+<input id="setup-password" name="password" type="password" autocomplete="new-password" maxlength="72" required aria-describedby="setup-password-hint">
+<p id="setup-password-hint" class="hint">At least 10 characters.</p>
+<label class="label" for="setup-confirm">Confirm password</label>
+<input id="setup-confirm" name="confirm" type="password" autocomplete="new-password" maxlength="72" required>
+<p id="setup-error" class="form-error" aria-hidden="true"></p>
+<button type="submit" class="btn btn-primary btn-block btn-lg">Continue</button>
+<p class="fine">For safety, a password can only be set within 5 minutes of the Agent starting.</p>
+</form>
+
+<section id="wizard" class="auth-card" hidden>
+<form id="wiz-name" data-step hidden>
+<p class="step">Step 2 of 4</p>
+<h2 tabindex="-1">Name this Agent</h2>
+<p class="lead">Pick a name you will recognise in your Seawise.io account, like the computer it runs on.</p>
+<label class="label" for="wiz-agent-name">Agent name</label>
+<input id="wiz-agent-name" type="text" maxlength="100" placeholder="Living room PC" required>
+<p id="wiz-name-error" class="form-error" role="alert"></p>
+<button type="submit" class="btn btn-primary btn-block btn-lg">Continue</button>
+</form>
+<div id="wiz-connect" data-step hidden>
+<p class="step">Step 3 of 4</p>
+<h2 tabindex="-1">Connect to your account</h2>
+<p class="lead">Open Seawise.io, sign in, and check this code matches before you approve.</p>
+<p id="wiz-code" class="pair-code"></p>
+<p class="pair-wait"><span class="spinner" aria-hidden="true"></span>Waiting for you to approve</p>
+<a id="wiz-link" class="btn btn-primary btn-block btn-lg" href="#" target="_blank" rel="noopener noreferrer">Open Seawise.io to approve</a>
+<p id="wiz-connect-error" class="form-error" role="alert"></p>
+<p class="center"><button id="wiz-connect-skip" class="btn-text" type="button">Skip, connect later</button></p>
+</div>
+<form id="wiz-app" data-step hidden>
+<p class="step">Step 4 of 4</p>
+<h2 tabindex="-1">Add your first app</h2>
+<p class="lead">Point the Agent at an app on your network. You can add more later.</p>
+<label class="label" for="wiz-app-name">Name</label>
+<input id="wiz-app-name" type="text" maxlength="100" placeholder="Jellyfin" required>
+<div class="field-pair">
+<div class="field-grow"><label class="label" for="wiz-app-host">Address</label><input id="wiz-app-host" type="text" maxlength="255" placeholder="jellyfin" required></div>
+<div class="field-port"><label class="label" for="wiz-app-port">Port</label><input id="wiz-app-port" type="number" min="1" max="65535" placeholder="8096" required></div>
+</div>
+<p class="hint">A container name, host.docker.internal, or an IP like 192.168.1.5.</p>
+<p id="wiz-app-error" class="form-error" role="alert"></p>
+<button type="submit" class="btn btn-primary btn-block btn-lg">Add app</button>
+<p class="center"><button id="wiz-app-skip" class="btn-text" type="button">Skip for now</button></p>
+</form>
+</section>
+
+<section id="closed" class="auth-card" hidden>
+<h2 tabindex="-1">Setup closed</h2>
+<p class="lead">No password was set within 5 minutes of the Agent starting, so setup has closed. This stops anyone else on your network from setting it first.</p>
+<p class="steps-title">To set your password:</p>
+<ol class="steps">
+<li>Restart the Agent. With Docker, restart its container.</li>
+<li>Open this page again and set a password straight away.</li>
+</ol>
+</section>
+
+<form id="login" class="auth-card" hidden>
+<h2 tabindex="-1">Sign in</h2>
+<p class="lead">Enter the password for this Agent.</p>
+<label class="label" for="login-password">Password</label>
+<input id="login-password" name="password" type="password" autocomplete="current-password" required>
+<p id="login-error" class="form-error" aria-hidden="true"></p>
+<button type="submit" class="btn btn-primary btn-block btn-lg">Sign in</button>
+</form>
+<p class="auth-version" id="auth-version">Seawise.io Agent</p>
+</main>
+</div>
+
+<div id="dashboard" class="shell" hidden>
+<aside class="sidebar">
+<div class="sidebar-brand">
+<div class="dots dots-brand" aria-hidden="true"></div>
+<p class="lockup"><img src="/static/seawise-logo.svg" alt="Seawise.io" width="103" height="20"><span class="lockup-rule" aria-hidden="true"></span><span class="lockup-word">Agent</span></p>
+</div>
+<nav class="nav" aria-label="Main">
+<a class="nav-link" id="nav-apps" href="#/apps">Apps<span class="nav-count" id="nav-apps-count"></span></a>
+<a class="nav-link" id="nav-activity" href="#/activity">Activity</a>
+<a class="nav-link" id="nav-settings" href="#/settings">Settings</a>
+</nav>
+<div class="sidebar-foot">
+<button id="logout" class="btn btn-signout" type="button"><svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Sign out</button>
+<p class="sidebar-version" id="version-footer"></p>
+</div>
+</aside>
+
+<div class="main-col">
+<header class="topbar" id="topbar">
+<div class="topbar-info">
+<p class="agent-name" id="agent-name">This Agent</p>
+<p class="pill pill-warn" id="status-badge"><span class="pill-dot" aria-hidden="true"></span><span id="status-text">Not connected</span></p>
+<p id="pair-state" class="agent-meta" role="status" aria-live="polite"></p>
+</div>
+<div class="agent-actions">
+<button id="pair-open" class="btn btn-primary btn-sm" type="button" hidden>Connect to account</button>
+<a id="account-open" class="btn btn-sm btn-account" target="_blank" rel="noopener noreferrer" hidden><img class="account-logo" src="/static/seawise-icon.svg" alt="" width="14" height="14">Open Seawise.io</a>
+<button id="disconnect-open" class="btn btn-sm btn-disconnect" type="button" hidden>Disconnect</button>
+</div>
+</header>
+
+<main class="content">
+<div id="update" class="banner banner-warn" hidden></div>
+<p id="clock" class="banner banner-error" role="status" hidden></p>
+
+<section id="page-apps" class="page" aria-labelledby="apps-heading">
+<div class="page-head">
+<h1 id="apps-heading" tabindex="-1">Apps <span id="apps-count" class="page-sub"></span></h1>
+<div class="page-actions">
+<button id="kill-switch" class="btn" type="button">Pause all</button>
+<button id="add-open" class="btn btn-primary" type="button">+ Add app</button>
+</div>
+</div>
+<p id="paused-note" class="banner banner-warn banner-icon" role="status" hidden><svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span><strong>All apps are paused.</strong> Nothing on this computer can be reached from Seawise.io. Your links and settings are kept, and Resume all brings back the apps that were enabled.</span></p>
+
+<div id="bulk-bar" class="bulk-bar" role="region" aria-label="Selected apps" hidden>
+<span id="bulk-count" class="bulk-count" aria-live="polite"></span>
+<button id="bulk-on" class="btn btn-sm" type="button">Turn on</button>
+<button id="bulk-off" class="btn btn-sm" type="button">Turn off</button>
+<button id="bulk-delete" class="btn btn-sm btn-disconnect" type="button">Delete</button>
+<button id="bulk-clear" class="btn-text" type="button">Clear selection</button>
+</div>
+<div class="table-card">
+<div class="app-row app-head"><span class="app-lead"><input id="select-all" class="check" type="checkbox" aria-label="Select all apps"></span><button type="button" class="sort" data-sort="name">Name</button><button type="button" class="sort" data-sort="status">Status</button><button type="button" class="sort" data-sort="enabled">Enabled</button><span></span></div>
+<ul id="apps" class="app-list" aria-labelledby="apps-heading"></ul>
+<p id="apps-empty" class="empty" hidden>No apps yet. Add one to share it through Seawise.io.</p>
+</div>
+</section>
+
+<section id="page-activity" class="page" aria-labelledby="access-heading" hidden>
+<div class="page-head"><h1 id="access-heading" tabindex="-1">Activity</h1></div>
+<p class="page-note">Every visit to your apps through Seawise.io, newest first. Kept for 30 days, on this computer only.</p>
+<div class="filters" role="search">
+<input id="access-q" class="filter-search" type="search" maxlength="100" placeholder="Search apps, addresses or visitors" aria-label="Search activity">
+<select id="access-app" class="filter" aria-label="App"><option value="">All apps</option></select>
+<select id="access-result" class="filter" aria-label="Result"><option value="">All results</option><option value="ok">OK</option><option value="refused">Refused</option><option value="denied">Denied</option><option value="unreachable">No reply</option><option value="busy">Busy</option><option value="malformed">Malformed</option></select>
+<select id="access-period" class="filter" aria-label="Time"><option value="">Last 30 days</option><option value="1h">Last hour</option><option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option></select>
+<button id="access-clear" class="btn-text" type="button" hidden>Clear filters</button>
+</div>
+<div class="table-card scroll" role="region" aria-labelledby="access-heading" tabindex="0">
+<table id="access" class="log">
+<thead><tr><th scope="col">Time</th><th scope="col">App</th><th scope="col">From</th><th scope="col">Sent</th><th scope="col">Received</th><th scope="col">Length</th><th scope="col">Result</th></tr></thead>
+<tbody id="access-rows"></tbody>
+</table>
+<p id="access-empty" class="empty" hidden>No visits yet.</p>
+</div>
+<div class="button-row">
+<button id="access-newest" class="btn" type="button">Newest</button>
+<button id="access-older" class="btn" type="button">Older</button>
+</div>
+</section>
+
+<section id="page-settings" class="page page-narrow" aria-labelledby="settings-heading" hidden>
+<div class="page-head"><h1 id="settings-heading" tabindex="-1">Settings</h1></div>
+<h2 class="group-title">This Agent</h2>
+<div class="set-card">
+<div class="set-row"><div><p class="set-label">Name</p><p class="set-value" id="settings-name"></p></div></div>
+<div class="set-row" id="agent-id-row" hidden><div><p class="set-label">Agent ID</p><p class="set-value mono" id="agent-id"></p></div></div>
+<div class="set-row"><div><p class="set-label">Version</p><p class="set-value" id="settings-version"></p></div></div>
+</div>
+<h2 class="group-title">Sign-in on this computer</h2>
+<div class="set-card">
+<div class="set-row"><div><p class="set-label">Password</p><p class="set-value">Protects this page on your network.</p></div><button class="btn" id="password-open" type="button">Change password</button></div>
+</div>
+<details class="details">
+<summary>Technical details</summary>
+<pre id="status"></pre>
+</details>
+</section>
+</main>
+</div>
+</div>
+
+<dialog id="pair-dialog" class="modal" aria-labelledby="pair-dialog-title">
+<h2 id="pair-dialog-title" class="modal-title">Connect to your Seawise.io account</h2>
+<form id="pair-form">
+<p class="modal-text">Give this Agent a name so you can spot it in your account.</p>
+<label class="label" for="pair-name">Agent name</label>
+<input id="pair-name" name="server_name" type="text" maxlength="100" aria-describedby="pair-name-hint">
+<p id="pair-name-hint" class="hint">For example Living room PC or Office NAS.</p>
+<p id="pair-error" class="form-error" role="alert"></p>
+<div class="modal-buttons">
+<button id="pair-close" class="btn btn-lg" type="button">Cancel</button>
+<button type="submit" class="btn btn-primary btn-lg">Continue</button>
+</div>
+</form>
+<div id="pair-pending" hidden>
+<p class="modal-text">Open Seawise.io, sign in, and check this code matches before you approve.</p>
+<p id="pair-code" class="pair-code" tabindex="-1"></p>
+<p class="pair-wait"><span class="spinner" aria-hidden="true"></span>Waiting for you to approve</p>
+<a id="pair-link" class="btn btn-primary btn-block btn-lg" href="#" target="_blank" rel="noopener noreferrer">Open Seawise.io to approve</a>
+<p id="pair-key" class="hint hint-center"></p>
+<p class="center"><button id="pair-cancel" class="btn-text" type="button">Cancel</button></p>
+</div>
+</dialog>
+
+<dialog id="disconnect-dialog" class="modal" aria-labelledby="disconnect-title" aria-describedby="disconnect-message">
+<h2 id="disconnect-title" class="modal-title">Disconnect this Agent?</h2>
+<div id="disconnect-message">
+<p class="modal-text">Your apps go offline and their links stop working. If you connect again later, each app gets a new link.</p>
+<p class="modal-text">Your apps and settings stay on this computer. Just need a break? Use <strong>Pause all</strong> instead, which keeps your links.</p>
+</div>
+<div class="modal-buttons">
+<button id="disconnect-cancel" class="btn btn-lg" type="button">Cancel</button>
+<button id="disconnect-confirm" class="btn btn-danger btn-lg" type="button">Disconnect</button>
+</div>
+</dialog>
+
+<dialog id="add-dialog" class="modal modal-wide" aria-labelledby="add-title">
+<h2 id="add-title" class="modal-title">Add an app</h2>
+<form id="add-app">
+<p class="modal-text">Point the Agent at an app on your network.</p>
+<label class="label" for="app-name">Name</label>
+<input id="app-name" name="name" type="text" maxlength="100" required>
+<div class="field-pair">
+<div class="field-grow"><label class="label" for="app-host">Address</label><input id="app-host" name="host" type="text" maxlength="255" required aria-describedby="app-host-hint"></div>
+<div class="field-port"><label class="label" for="app-port">Port</label><input id="app-port" name="port" type="number" min="1" max="65535" required></div>
+</div>
+<p id="app-host-hint" class="hint">A container name, host.docker.internal, or an IP like 192.168.1.5.</p>
+<p id="add-error" class="form-error" role="alert"></p>
+<div class="modal-buttons">
+<button id="add-cancel" class="btn btn-lg" type="button">Cancel</button>
+<button type="submit" class="btn btn-primary btn-lg">Add app</button>
+</div>
+</form>
+</dialog>
+
+<dialog id="password-dialog" class="modal" aria-labelledby="password-title">
+<h2 id="password-title" class="modal-title">Change password</h2>
+<form id="password-form">
+<p class="modal-text">Enter your current password and a new one.</p>
+<input type="text" name="username" value="admin" autocomplete="username" hidden>
+<label class="label" for="password-current">Current password</label>
+<input id="password-current" type="password" autocomplete="current-password" required>
+<label class="label" for="password-new">New password</label>
+<input id="password-new" type="password" autocomplete="new-password" maxlength="72" required aria-describedby="password-new-hint">
+<p id="password-new-hint" class="hint">10 to 72 bytes. Most letters count as 1. Accented letters and symbols count as 2 to 4.</p>
+<label class="label" for="password-confirm">Confirm new password</label>
+<input id="password-confirm" type="password" autocomplete="new-password" maxlength="72" required>
+<p id="password-error" class="form-error" role="alert"></p>
+<div class="modal-buttons">
+<button id="password-cancel" class="btn btn-lg" type="button">Cancel</button>
+<button type="submit" class="btn btn-primary btn-lg">Change password</button>
+</div>
+</form>
+</dialog>
+
+<dialog id="delete-dialog" class="modal" aria-labelledby="delete-title" aria-describedby="delete-message">
+<h2 id="delete-title" class="modal-title"></h2>
+<p id="delete-message" class="modal-text"></p>
+<div class="modal-buttons">
+<button id="delete-cancel" class="btn btn-lg" type="button">Cancel</button>
+<button id="delete-confirm" class="btn btn-danger btn-lg" type="button">Delete</button>
+</div>
+</dialog>
+</body>
+</html>
