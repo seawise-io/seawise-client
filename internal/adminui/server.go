@@ -46,6 +46,7 @@ type Config struct {
 	// Resolver and Gateways feed the target review; defaults use the system.
 	Resolver         targetpolicy.Resolver
 	Gateways         func() []netip.Addr
+	Guard            *targetpolicy.Guard
 	OnTargetsChanged func(context.Context)
 	// Apps adds and removes local apps; nil turns both off.
 	Apps Apps
@@ -56,8 +57,8 @@ type Config struct {
 	// Ready answers /readyz; nil reports not ready.
 	Ready func(context.Context) Readiness
 	// TrustProxy (SEAWISE_TRUST_PROXY=true) takes the client address from
-	// X-Forwarded-For and the scheme from X-Forwarded-Proto. Only safe when
-	// the UI is reachable through the proxy alone: anyone else can set them.
+	// X-Forwarded-For and the scheme from X-Forwarded-Proto, but only from a
+	// loopback or private TCP peer.
 	TrustProxy bool
 	// KillSwitch drops or restores all tunnels.
 	AccessLog     AccessLog
@@ -272,7 +273,7 @@ type httpsKey struct{}
 // and the session cookie.
 func (s *Server) scheme(https bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		on := https || (s.cfg.TrustProxy && strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https"))
+		on := https || (s.trustsHeaders(r) && strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https"))
 		next.ServeHTTP(w, withHTTPS(r, on))
 	})
 }
@@ -281,12 +282,27 @@ func (s *Server) scheme(https bool, next http.Handler) http.Handler {
 // gets the loopback allowances.
 const forwardedLoopback = "forwarded-loopback"
 
+// trustsHeaders reports whether X-Forwarded-* may be believed: only when
+// TrustProxy is on and the TCP peer is a loopback or private address, so a
+// client reaching the UI directly cannot forge them.
+func (s *Server) trustsHeaders(r *http.Request) bool {
+	if !s.cfg.TrustProxy {
+		return false
+	}
+	ap, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	a := ap.Addr().Unmap()
+	return a.IsLoopback() || a.IsPrivate()
+}
+
 // clientIP is the address the login and setup limits count. Behind a
 // trusted proxy it is the last X-Forwarded-For entry, the one the proxy
 // itself added.
 func (s *Server) clientIP(r *http.Request) string {
 	peer := peerIP(r.RemoteAddr)
-	if !s.cfg.TrustProxy {
+	if !s.trustsHeaders(r) {
 		return peer
 	}
 	vals := r.Header.Values("X-Forwarded-For")

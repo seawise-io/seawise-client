@@ -86,7 +86,7 @@ volumes:
 | `SEAWISE_BIND_ADDR` | `0.0.0.0` in a container, else `127.0.0.1` | Web UI listening address |
 | `SEAWISE_DATA_DIR` | `/config` | Persistent data directory |
 | `SEAWISE_TLS` | _(unset)_ | `auto` serves the web UI over HTTPS only, with a self-signed certificate. |
-| `SEAWISE_TRUST_PROXY` | `false` | `true` behind a reverse proxy: login limits count the address in the last `X-Forwarded-For` entry and `X-Forwarded-Proto: https` is honoured. Set it only when the web UI is reachable through the proxy alone, since anyone else can send these headers to dodge the per-address limits. |
+| `SEAWISE_TRUST_PROXY` | `false` | `true` behind a reverse proxy: login limits count the address in the last `X-Forwarded-For` entry and `X-Forwarded-Proto: https` is honoured, but only on connections from a loopback or private (RFC 1918, `fc00::/7`) address. Connections from any other address are treated as direct and their forwarded headers are ignored. A proxy on a public address is not supported. |
 | `SEAWISE_ALLOWED_HOSTS` | _(unset)_ | Comma-separated DNS names allowed to reach the web UI, e.g. `client.mycompany.com` behind an ingress. Not needed for localhost, LAN IPs or `*.local`. |
 | `SEAWISE_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `PUID` / `PGID` | `1000` | User and group ID to run as when the container starts as root |

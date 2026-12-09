@@ -21,7 +21,7 @@ func defaultResolver(ctx context.Context, host string) ([]netip.Addr, error) {
 }
 
 func (s *Server) handleReviewList(w http.ResponseWriter, r *http.Request) {
-	items := targetpolicy.BuildReview(r.Context(), s.cfg.Store.State().Targets, s.cfg.Resolver, s.cfg.Gateways())
+	items := targetpolicy.BuildReview(r.Context(), s.cfg.Store.State().Targets, s.cfg.Resolver, s.cfg.Gateways(), s.cfg.Guard)
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 

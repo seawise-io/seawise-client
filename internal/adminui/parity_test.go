@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -91,6 +92,53 @@ func TestTrustProxy(t *testing.T) {
 	s.cfg.TrustProxy = true
 	if code := logout(); code != http.StatusOK {
 		t.Fatalf("https origin behind a trusted proxy: %d", code)
+	}
+}
+
+func TestTrustProxyPeer(t *testing.T) {
+	s := newServer(t, newStore(t, nil), &testClock{now: t0})
+	s.cfg.TrustProxy = true
+	for _, tc := range []struct {
+		name, remote, want string
+		https              bool
+	}{
+		{"direct public peer, spoofed header", "203.0.113.9:4000", "203.0.113.9", false},
+		{"direct link-local peer", "[fe80::1]:4000", "fe80::1", false},
+		{"loopback proxy", "127.0.0.1:4000", "198.51.100.7", true},
+		{"IPv6 loopback proxy", "[::1]:4000", "198.51.100.7", true},
+		{"RFC1918 proxy", "10.1.2.3:4000", "198.51.100.7", true},
+		{"172.16 proxy", "172.16.0.5:4000", "198.51.100.7", true},
+		{"192.168 proxy", "192.168.1.9:4000", "198.51.100.7", true},
+		{"ULA proxy", "[fd12:3456::1]:4000", "198.51.100.7", true},
+		{"mapped private proxy", "[::ffff:10.0.0.2]:4000", "198.51.100.7", true},
+		{"just outside 172.16/12", "172.32.0.1:4000", "172.32.0.1", false},
+		{"unparseable peer", "garbage", "garbage", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := req("POST", "/api/auth/login", "nas")
+			r.RemoteAddr = tc.remote
+			r.Header.Set("X-Forwarded-For", "203.0.113.5, 198.51.100.7")
+			r.Header.Set("X-Forwarded-Proto", "https")
+			if got := s.clientIP(r); got != tc.want {
+				t.Errorf("clientIP %s, want %s", got, tc.want)
+			}
+			var https bool
+			s.scheme(false, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { https = isHTTPS(r) })).ServeHTTP(httptest.NewRecorder(), r)
+			if https != tc.https {
+				t.Errorf("https %v, want %v", https, tc.https)
+			}
+		})
+	}
+	// Rotating the header from a direct peer keeps one limiter key.
+	keys := map[string]bool{}
+	for _, xff := range []string{"1.1.1.1", "2.2.2.2", "3.3.3.3"} {
+		r := req("POST", "/api/auth/login", "nas")
+		r.RemoteAddr = "203.0.113.9:4000"
+		r.Header.Set("X-Forwarded-For", xff)
+		keys[s.clientIP(r)] = true
+	}
+	if len(keys) != 1 {
+		t.Fatalf("rotating header gave %d keys", len(keys))
 	}
 }
 
