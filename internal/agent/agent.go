@@ -73,6 +73,8 @@ type Config struct {
 	Logger      *slog.Logger
 	// Gateways are this host's default gateways, for the target policy.
 	Gateways []netip.Addr
+	// Guard holds the Agent's own listener ports, which no app may target.
+	Guard *targetpolicy.Guard
 	// Forward configures the loopback forwarder data streams go through.
 	Forward forwarder.Config
 }
@@ -174,6 +176,7 @@ func New(cfg Config) (*Agent, error) {
 	}
 	fwdCfg := cfg.Forward
 	fwdCfg.Gateways = cfg.Gateways
+	fwdCfg.Guard = cfg.Guard
 	if fwdCfg.Logger == nil {
 		fwdCfg.Logger = cfg.Logger
 	}
@@ -433,11 +436,11 @@ func (a *Agent) reconcile() error {
 // syncForwarder admits targets through the policy and keeps one loopback
 // forwarder listener per admitted app.
 func (a *Agent) syncForwarder(targets []store.Target) {
-	ok, refused := admit(targets, a.cfg.Gateways)
+	ok, refused := admit(targets, a.cfg.Gateways, a.cfg.Guard)
 	a.status.Refused = refused
 	apps := make([]forwarder.App, 0, len(ok))
 	for _, t := range ok {
-		apps = append(apps, forwarder.App{ID: t.LocalID, Host: t.Host, Port: t.Port, Rule: targetpolicy.RuleFor(t)})
+		apps = append(apps, forwarder.App{ID: t.LocalID, Host: t.Host, Port: t.Port, Rule: targetpolicy.RuleFor(t, a.cfg.Guard)})
 	}
 	a.ports = a.fwd.Sync(apps)
 }

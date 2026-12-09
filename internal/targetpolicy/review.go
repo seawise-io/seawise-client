@@ -62,7 +62,7 @@ func ResolveHost(ctx context.Context, r Resolver, host string) ([]netip.Addr, er
 // disable request, reach an address that is refused, or reach a class of
 // address worth pointing out (this machine, a public address, a mail port,
 // a management API port or the network gateway).
-func BuildReview(ctx context.Context, targets []store.Target, resolve Resolver, gateways []netip.Addr) []ReviewItem {
+func BuildReview(ctx context.Context, targets []store.Target, resolve Resolver, gateways []netip.Addr, g *Guard) []ReviewItem {
 	out := []ReviewItem{}
 	for _, t := range targets {
 		var as Assessment
@@ -70,7 +70,7 @@ func BuildReview(ctx context.Context, targets []store.Target, resolve Resolver, 
 		if err != nil {
 			as = Assessment{Classes: []Class{}, Required: []string{}, Refused: "host did not resolve"}
 		} else {
-			as = Assess(t.Host, t.Port, addrs, gateways)
+			as = Assess(t.Host, t.Port, addrs, gateways, g)
 		}
 		if !t.Disabled && t.ServerDisableRequestedAt == nil && len(as.Required) == 0 && as.Refused == "" {
 			continue

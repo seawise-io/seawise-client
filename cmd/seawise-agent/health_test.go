@@ -27,7 +27,7 @@ func TestHealthProbeNeedsEngine(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	if startHealthProbe(context.Background(), slog.Default(), st, nil, func() bool { return false }, nil) {
+	if startHealthProbe(context.Background(), slog.Default(), st, nil, nil, func() bool { return false }, nil) {
 		t.Fatal("prober started without an app sync engine")
 	}
 	e, err := appsync.New(appsync.Config{Store: st, Carrier: nopCarrier{}})
@@ -36,7 +36,7 @@ func TestHealthProbeNeedsEngine(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if !startHealthProbe(ctx, slog.Default(), st, nil, func() bool { return false }, e) {
+	if !startHealthProbe(ctx, slog.Default(), st, nil, nil, func() bool { return false }, e) {
 		t.Fatal("prober not started")
 	}
 }

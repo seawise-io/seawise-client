@@ -41,6 +41,7 @@ type Config struct {
 	// Connected reports whether the tunnel is up; nil means always.
 	Connected func() bool
 	Gateways  []netip.Addr
+	Guard     *targetpolicy.Guard
 	Resolve   targetpolicy.Resolver
 	Dialer    *net.Dialer
 
@@ -178,7 +179,7 @@ func (p *Prober) probe(ctx context.Context, t store.Target) string {
 	}
 	base := *p.cfg.Dialer
 	base.Timeout = p.cfg.Timeout
-	d := targetpolicy.Dialer(&base, targetpolicy.RuleFor(t), p.cfg.Gateways)
+	d := targetpolicy.Dialer(&base, targetpolicy.RuleFor(t, p.cfg.Guard), p.cfg.Gateways)
 	for _, a := range addrs {
 		c, err := d.DialContext(ctx, "tcp", net.JoinHostPort(a.Unmap().String(), strconv.Itoa(t.Port)))
 		if err == nil {

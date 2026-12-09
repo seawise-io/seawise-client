@@ -37,12 +37,13 @@ var ErrRefused = errors.New("target refused")
 
 // Rule is what the policy needs to know about one app.
 type Rule struct {
-	Host string
+	Host  string
+	Guard *Guard
 }
 
-// RuleFor builds the rule for a stored target.
-func RuleFor(t store.Target) Rule {
-	return Rule{Host: t.Host}
+// RuleFor builds the rule for a stored target. g may be nil.
+func RuleFor(t store.Target, g *Guard) Rule {
+	return Rule{Host: t.Host, Guard: g}
 }
 
 // Requirement is the outcome of evaluating one address. Required and Reasons
@@ -55,11 +56,15 @@ type Requirement struct {
 }
 
 // Evaluate returns what reaching ap needs for an app whose host is host.
-func Evaluate(host string, ap netip.AddrPort, gateways []netip.Addr) Requirement {
+func Evaluate(host string, ap netip.AddrPort, gateways []netip.Addr, g *Guard) Requirement {
 	addr := ap.Addr().WithZone("").Unmap()
 	c, reason := Classify(addr)
 	req := Requirement{Class: c}
 	port := int(ap.Port())
+	if c != Forbidden && g.Reaches(addr, port) {
+		req.Refused = "the Agent's own port"
+		return req
+	}
 	switch c {
 	case Forbidden:
 		req.Refused = reason
@@ -89,7 +94,7 @@ func Evaluate(host string, ap netip.AddrPort, gateways []netip.Addr) Requirement
 // Check decides one connection. It is called with the resolved address and
 // refuses only forbidden addresses (cloud metadata, invalid and reserved).
 func Check(r Rule, ap netip.AddrPort, gateways []netip.Addr) error {
-	req := Evaluate(r.Host, ap, gateways)
+	req := Evaluate(r.Host, ap, gateways, r.Guard)
 	if req.Refused != "" {
 		return fmt.Errorf("%w: %s: %s", ErrRefused, ap.Addr(), req.Refused)
 	}
@@ -131,7 +136,7 @@ type Assessment struct {
 
 // Assess evaluates every resolved address of host:port. Any refused address
 // refuses the app; the classes pointed out are the union.
-func Assess(host string, port int, resolved []netip.Addr, gateways []netip.Addr) Assessment {
+func Assess(host string, port int, resolved []netip.Addr, gateways []netip.Addr, g *Guard) Assessment {
 	out := Assessment{Classes: []Class{}, Required: []string{}}
 	if len(resolved) == 0 {
 		out.Refused = "host did not resolve"
@@ -143,7 +148,7 @@ func Assess(host string, port int, resolved []netip.Addr, gateways []netip.Addr)
 	}
 	classes, required, reasons := map[Class]bool{}, map[string]bool{}, map[string]bool{}
 	for _, a := range resolved {
-		req := Evaluate(host, netip.AddrPortFrom(a, uint16(port)), gateways)
+		req := Evaluate(host, netip.AddrPortFrom(a, uint16(port)), gateways, g)
 		classes[req.Class] = true
 		if req.Refused != "" && out.Refused == "" {
 			out.Refused = req.Refused

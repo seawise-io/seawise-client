@@ -47,7 +47,9 @@ func (a App) same(b App) bool {
 }
 
 type Config struct {
-	Gateways    []netip.Addr
+	Gateways []netip.Addr
+	// Guard, if set, is told each listener's port so no app can target it.
+	Guard       *targetpolicy.Guard
 	Resolve     targetpolicy.Resolver
 	MaxConns    int
 	IdleTimeout time.Duration
@@ -168,6 +170,7 @@ func (f *Forwarder) start(a App) (*listener, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	l := &listener{f: f, app: a, ln: ln, port: ln.Addr().(*net.TCPAddr).Port, sem: make(chan struct{}, f.cfg.MaxConns),
 		ctx: ctx, stop: cancel, conns: map[net.Conn]struct{}{}}
+	f.cfg.Guard.Add(l.port)
 	if f.cfg.OnListen != nil {
 		f.cfg.OnListen(l.port)
 	}
@@ -178,6 +181,7 @@ func (f *Forwarder) start(a App) (*listener, error) {
 func (l *listener) close() {
 	l.stop()
 	_ = l.ln.Close()
+	l.f.cfg.Guard.Remove(l.port)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for c := range l.conns {

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/seawise/client/internal/store"
+	"github.com/seawise/client/internal/targetpolicy"
 )
 
 func TestAdmit(t *testing.T) {
@@ -22,7 +23,7 @@ func TestAdmit(t *testing.T) {
 		{LocalID: "low", Host: "192.168.1.24", Port: 1, Subdomain: "j"},
 		{LocalID: "high", Host: "192.168.1.24", Port: 65535, Subdomain: "k"},
 	}
-	ok, refused := admit(targets, []netip.Addr{netip.MustParseAddr("192.168.1.1")})
+	ok, refused := admit(targets, []netip.Addr{netip.MustParseAddr("192.168.1.1")}, nil)
 	got := map[string]bool{}
 	for _, t := range ok {
 		got[t.LocalID] = true
@@ -49,5 +50,24 @@ func TestLiteral(t *testing.T) {
 	}
 	if _, ok := literal("app.lan"); ok {
 		t.Fatal("name parsed as an address")
+	}
+}
+
+func TestAdmitRefusesOwnPorts(t *testing.T) {
+	g := targetpolicy.NewGuard(8082)
+	targets := []store.Target{
+		{LocalID: "ui", Host: "127.0.0.1", Port: 8082, Subdomain: "a", Allowed: []string{"loopback"}},
+		{LocalID: "legacy", Host: "localhost", Port: 8082, Subdomain: "b", Source: store.SourceV1Machine, Grandfathered: true},
+		{LocalID: "any", Host: "0.0.0.0", Port: 8082, Subdomain: "c", Source: store.SourceV1Machine, Grandfathered: true},
+		{LocalID: "fine", Host: "127.0.0.1", Port: 8096, Subdomain: "d", Allowed: []string{"loopback"}},
+	}
+	ok, refused := admit(targets, nil, g)
+	if len(ok) != 1 || ok[0].LocalID != "fine" || len(refused) != 3 {
+		t.Fatalf("admitted %v refused %v", ok, refused)
+	}
+	for _, r := range refused {
+		if r.Reason == "" {
+			t.Errorf("%s: no reason", r.LocalID)
+		}
 	}
 }

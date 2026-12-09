@@ -56,7 +56,7 @@ func TestResolveHostMapsThisMachine(t *testing.T) {
 
 func TestReviewListThisMachine(t *testing.T) {
 	never := func(context.Context, string) ([]netip.Addr, error) { return nil, errors.New("resolver called") }
-	as := Assess("0.0.0.0", 8096, mustResolve(t, never, "0.0.0.0"), nil)
+	as := Assess("0.0.0.0", 8096, mustResolve(t, never, "0.0.0.0"), nil, nil)
 	if as.Refused != "" || len(as.Classes) != 1 || as.Classes[0] != Loopback {
 		t.Fatalf("%+v", as)
 	}

@@ -121,10 +121,17 @@ func main() {
 		log.Error("data streams", "error", err)
 		os.Exit(1)
 	}
+	port, err := adminPort(opts.port, os.Getenv("SEAWISE_PORT"), constants.DefaultWebPort)
+	if err != nil {
+		log.Error("admin port", "error", err)
+		os.Exit(1)
+	}
+	guard := targetpolicy.NewGuard(port)
 	cfg := agent.Config{
 		Store:    st,
 		Logger:   log,
 		Gateways: targetpolicy.Gateways(),
+		Guard:    guard,
 		Tunnel: tunnelFactory(tunnelSetup{
 			log: log, st: st, keys: keys, keySet: tr.current, keySetHold: tr.hold, name: envOr("SEAWISE_TUNNEL_NAME", defaultTunnelName),
 			caller: call, clock: clock, streams: dataStreams.Serve,
@@ -162,7 +169,7 @@ func main() {
 	enrolment := startEnrolment(ctx, log, st, keys, call, a, legacyGate)
 	pairing := startPairing(ctx, log, st, keys, call, a, enrolment)
 	apps, appsActive, appEngine := startAppSync(ctx, log, st, keys, call, a)
-	startHealthProbe(ctx, log, st, cfg.Gateways, tunnelUp(ctx, a), appEngine)
+	startHealthProbe(ctx, log, st, cfg.Gateways, guard, tunnelUp(ctx, a), appEngine)
 	syncer, err := controlplane.NewSyncer(controlplane.SyncerConfig{Client: cp, Store: st, Agent: a, Version: constants.Version, Logger: log, SkipList: appsActive,
 		Legacy: func() bool { return enrol.LegacyAllowed(st.State()) }, Gate: legacyGate})
 	if err != nil {
@@ -182,7 +189,7 @@ func main() {
 	if pairing != nil {
 		disc.cancelPairing = pairing.Cancel
 	}
-	ui, err := startAdminUI(ctx, log, st, a, appEngine, accessLog, pairing, disc.Disconnect, opts.port, func(ctx context.Context) any {
+	ui, err := startAdminUI(ctx, log, st, a, appEngine, accessLog, pairing, disc.Disconnect, guard, port, func(ctx context.Context) any {
 		as, _ := a.Status(ctx)
 		return map[string]any{"version": constants.Version, "account": accountSummary(st.State().Account), "agent": as, "enrolment": enrolment(), "control_plane": syncer.Status(), "app_sync": apps(), "access_log": accessLog.Status(), "updates": updates(), "keyset": tr.status(), "instructions": ins.status(), "visitor_tokens": ins.visitorStatus(), "data_streams": dataStreams.Status(), "clock": clock.Status()}
 	})
@@ -237,7 +244,7 @@ func startUpdateCheck(ctx context.Context, log *slog.Logger, st *store.Store, tr
 
 // startAdminUI serves the admin UI on the admin port (plain HTTP, or HTTPS
 // with SEAWISE_TLS=auto) and returns a function that waits for it to stop.
-func startAdminUI(ctx context.Context, log *slog.Logger, st *store.Store, a *agent.Agent, apps *appsync.Engine, al *accesslog.Log, pairing adminui.Pairing, disconnect adminui.DisconnectFunc, portFlag int, status func(context.Context) any) (func(), error) {
+func startAdminUI(ctx context.Context, log *slog.Logger, st *store.Store, a *agent.Agent, apps *appsync.Engine, al *accesslog.Log, pairing adminui.Pairing, disconnect adminui.DisconnectFunc, guard *targetpolicy.Guard, port int, status func(context.Context) any) (func(), error) {
 	auth, err := adminui.NewAuth(adminui.AuthConfig{Store: st, Logger: log})
 	if err != nil {
 		return nil, err
@@ -251,10 +258,6 @@ func startAdminUI(ctx context.Context, log *slog.Logger, st *store.Store, a *age
 		if cert, err = adminui.EnsureCert(st.Dir(), names, ips, time.Now()); err != nil {
 			return nil, err
 		}
-	}
-	port, err := adminPort(portFlag, os.Getenv("SEAWISE_PORT"), constants.DefaultWebPort)
-	if err != nil {
-		return nil, err
 	}
 	bind, notice := adminui.BindAddr(os.Getenv("SEAWISE_BIND_ADDR"), st.State(), st.Secrets(), adminui.InContainer())
 	if notice != "" {
@@ -271,6 +274,7 @@ func startAdminUI(ctx context.Context, log *slog.Logger, st *store.Store, a *age
 		KillSwitch:       a.SetKillSwitch,
 		Pairing:          pairing,
 		Disconnect:       disconnect,
+		Guard:            guard,
 		TrustProxy:       os.Getenv("SEAWISE_TRUST_PROXY") == "true",
 		Ready: func(ctx context.Context) adminui.Readiness {
 			paired := st.State().Account != nil

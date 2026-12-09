@@ -388,3 +388,27 @@ func TestNameToForbiddenRefused(t *testing.T) {
 		refused(t, f, App{ID: h, Host: h, Port: 80, Rule: targetpolicy.Rule{Host: h}})
 	}
 }
+
+func TestRefusesOwnPorts(t *testing.T) {
+	adminPort, accepts := echoServer(t)
+	g := targetpolicy.NewGuard(adminPort)
+	resolve := func(_ context.Context, h string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+	}
+	f := newFwd(t, Config{Resolve: resolve, Guard: g, DialTimeout: time.Second})
+	rule := func(h string) targetpolicy.Rule { return targetpolicy.Rule{Host: h, Guard: g} }
+	refused(t, f, App{ID: "ip", Host: "127.0.0.1", Port: adminPort, Rule: rule("127.0.0.1")})
+	refused(t, f, App{ID: "name", Host: "rebind.test", Port: adminPort, Rule: rule("rebind.test")})
+	if accepts.Load() != 0 {
+		t.Fatalf("connected to a guarded port %d times", accepts.Load())
+	}
+
+	// An app aimed at another app's forwarder port is refused, and the port is released on close.
+	other, _ := echoServer(t)
+	ports := f.Sync([]App{{ID: "a", Host: "127.0.0.1", Port: other, Rule: rule("127.0.0.1")}})
+	refused(t, f, App{ID: "b", Host: "127.0.0.1", Port: ports["a"], Rule: rule("127.0.0.1")})
+	f.Close()
+	if g.Reaches(netip.MustParseAddr("127.0.0.1"), ports["a"]) {
+		t.Fatal("forwarder port still guarded after Close")
+	}
+}

@@ -133,7 +133,7 @@ func TestInteropEdgeDataStreams(t *testing.T) {
 	defer fwd.Close()
 	var apps []forwarder.App
 	for _, tg := range targets {
-		apps = append(apps, forwarder.App{ID: tg.LocalID, Host: tg.Host, Port: tg.Port, Rule: targetpolicy.RuleFor(tg)})
+		apps = append(apps, forwarder.App{ID: tg.LocalID, Host: tg.Host, Port: tg.Port, Rule: targetpolicy.RuleFor(tg, nil)})
 	}
 	fwd.Sync(apps)
 	clock := session.NewSignedClock(nil)

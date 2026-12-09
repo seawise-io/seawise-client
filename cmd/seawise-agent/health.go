@@ -10,11 +10,12 @@ import (
 	"github.com/seawise/client/internal/appsync"
 	"github.com/seawise/client/internal/healthprobe"
 	"github.com/seawise/client/internal/store"
+	"github.com/seawise/client/internal/targetpolicy"
 )
 
 // startHealthProbe feeds app online/offline changes to the app sync engine.
 // It reports whether the prober started.
-func startHealthProbe(ctx context.Context, log *slog.Logger, st *store.Store, gateways []netip.Addr, connected func() bool, e *appsync.Engine) bool {
+func startHealthProbe(ctx context.Context, log *slog.Logger, st *store.Store, gateways []netip.Addr, guard *targetpolicy.Guard, connected func() bool, e *appsync.Engine) bool {
 	if e == nil {
 		return false
 	}
@@ -23,6 +24,7 @@ func startHealthProbe(ctx context.Context, log *slog.Logger, st *store.Store, ga
 		Report:    e.ReportHealth,
 		Connected: connected,
 		Gateways:  gateways,
+		Guard:     guard,
 	})
 	if err != nil {
 		log.Error("app health checks off", "error", err)

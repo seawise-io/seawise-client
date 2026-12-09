@@ -94,25 +94,25 @@ func TestAssessNewApps(t *testing.T) {
 		}
 		return out
 	}
-	as := Assess("nas.lan", 8096, addrs("192.168.1.20"), gw)
+	as := Assess("nas.lan", 8096, addrs("192.168.1.20"), gw, nil)
 	if as.Refused != "" || len(as.Required) != 0 {
 		t.Fatalf("private: %+v", as)
 	}
-	as = Assess("example.com", 443, addrs("93.184.216.34"), gw)
+	as = Assess("example.com", 443, addrs("93.184.216.34"), gw, nil)
 	if as.Refused != "" || !reflect.DeepEqual(as.Required, []string{GrantPublic}) {
 		t.Fatalf("public is described, not refused: %+v", as)
 	}
-	as = Assess("mixed.lan", 80, addrs("192.168.1.20", "169.254.169.254"), gw)
+	as = Assess("mixed.lan", 80, addrs("192.168.1.20", "169.254.169.254"), gw, nil)
 	if as.Refused == "" {
 		t.Fatalf("one forbidden address must refuse: %+v", as)
 	}
-	if as := Assess("nas.lan", 80, nil, gw); as.Refused == "" {
+	if as := Assess("nas.lan", 80, nil, gw, nil); as.Refused == "" {
 		t.Fatal("unresolved accepted")
 	}
-	if as := Assess("nas.lan", 0, addrs("192.168.1.20"), gw); as.Refused == "" {
+	if as := Assess("nas.lan", 0, addrs("192.168.1.20"), gw, nil); as.Refused == "" {
 		t.Fatal("invalid port accepted")
 	}
-	as = Assess("localhost", 2375, addrs("127.0.0.1", "::1"), gw)
+	as = Assess("localhost", 2375, addrs("127.0.0.1", "::1"), gw, nil)
 	if as.Refused != "" || !reflect.DeepEqual(as.Required, []string{GrantLoopback, GrantSensitive}) {
 		t.Fatalf("loopback docker: %+v", as)
 	}
@@ -191,7 +191,7 @@ func TestReviewList(t *testing.T) {
 		}
 		return nil, errors.New("nxdomain")
 	}
-	items := BuildReview(context.Background(), targets, resolve, nil)
+	items := BuildReview(context.Background(), targets, resolve, nil, nil)
 	byID := map[string]ReviewItem{}
 	for _, it := range items {
 		byID[it.LocalID] = it
@@ -253,7 +253,7 @@ func TestGatewayDescribed(t *testing.T) {
 	if err := Check(Rule{Host: "192.168.1.1"}, ap("192.168.1.1", 80), gw); err != nil {
 		t.Fatalf("router refused: %v", err)
 	}
-	as := Assess("192.168.1.1", 80, []netip.Addr{netip.MustParseAddr("192.168.1.1")}, gw)
+	as := Assess("192.168.1.1", 80, []netip.Addr{netip.MustParseAddr("192.168.1.1")}, gw, nil)
 	if !reflect.DeepEqual(as.Required, []string{GrantGateway}) {
 		t.Fatalf("gateway: %+v", as)
 	}
@@ -265,7 +265,7 @@ func TestPublicSensitivePortDescribed(t *testing.T) {
 			t.Errorf("public port %d refused: %v", port, err)
 		}
 	}
-	as := Assess("203.0.114.9", 2375, []netip.Addr{netip.MustParseAddr("203.0.114.9")}, nil)
+	as := Assess("203.0.114.9", 2375, []netip.Addr{netip.MustParseAddr("203.0.114.9")}, nil, nil)
 	if !reflect.DeepEqual(as.Required, []string{GrantPublic, GrantSensitive}) || !slices.Contains(as.Reasons, "Docker API") {
 		t.Fatalf("assessment does not name the port: %+v", as)
 	}
@@ -318,7 +318,7 @@ func TestNAT64AllPrefixLengths(t *testing.T) {
 // Re-enabling an app deleted on the website turns it on and drops the mark.
 func TestEnableRemovedFromAccount(t *testing.T) {
 	st := &store.State{Targets: []store.Target{{LocalID: "a", Name: "A", Host: "10.0.0.1", Port: 80, Disabled: true, RemovedFromAccount: true}}}
-	items := BuildReview(context.Background(), st.Targets, nil, []netip.Addr{})
+	items := BuildReview(context.Background(), st.Targets, nil, []netip.Addr{}, nil)
 	if len(items) != 1 || !items[0].RemovedFromAccount || !items[0].Disabled {
 		t.Fatalf("review: %+v", items)
 	}

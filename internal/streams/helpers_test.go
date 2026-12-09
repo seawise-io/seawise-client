@@ -188,7 +188,7 @@ func (e *env) app(server, local string, port int, serverPublic bool) {
 func (e *env) sync() {
 	var apps []forwarder.App
 	for _, t := range *e.targets.Load() {
-		apps = append(apps, forwarder.App{ID: t.LocalID, Host: t.Host, Port: t.Port, Rule: targetpolicy.RuleFor(t)})
+		apps = append(apps, forwarder.App{ID: t.LocalID, Host: t.Host, Port: t.Port, Rule: targetpolicy.RuleFor(t, nil)})
 	}
 	e.fwd.Sync(apps)
 }

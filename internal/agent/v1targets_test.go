@@ -43,7 +43,7 @@ func TestV1TargetsAdmitted(t *testing.T) {
 	add("ll6", store.Target{Host: "fe80::1", Port: 80, Source: store.SourceLocal}, false)
 	add("nat64-meta", store.Target{Host: "64:ff9b::a9fe:a9fe", Port: 80, Source: store.SourceLocal}, false)
 
-	ok, refused := admit(targets, gw)
+	ok, refused := admit(targets, gw, nil)
 	got := map[string]bool{}
 	for _, tg := range ok {
 		got[tg.LocalID] = true
@@ -148,7 +148,7 @@ func TestV1ThisMachineTargetsAdmitted(t *testing.T) {
 		targets = append(targets, store.Target{LocalID: fmt.Sprintf("no-%d", i), Subdomain: fmt.Sprintf("n-%d", i), Host: host, Port: 8096,
 			Source: store.SourceV1Machine, Grandfathered: true})
 	}
-	ok, refused := admit(targets, nil)
+	ok, refused := admit(targets, nil, nil)
 	if len(ok) != 3 || len(refused) != 4 {
 		t.Fatalf("admitted %v refused %v", ok, refused)
 	}

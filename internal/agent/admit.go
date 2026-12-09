@@ -12,7 +12,7 @@ import (
 // admit returns the targets that may be tunnelled: enabled, registered, and,
 // where the address is known without DNS, accepted by the target policy.
 // Names are checked again on every connection by the forwarder.
-func admit(targets []store.Target, gateways []netip.Addr) ([]store.Target, []RefusedApp) {
+func admit(targets []store.Target, gateways []netip.Addr, g *targetpolicy.Guard) ([]store.Target, []RefusedApp) {
 	out := make([]store.Target, 0, len(targets))
 	var refused []RefusedApp
 	for _, t := range targets {
@@ -25,7 +25,7 @@ func admit(targets []store.Target, gateways []netip.Addr) ([]store.Target, []Ref
 			continue
 		}
 		if addr, ok := literal(t.Host); ok {
-			if err := targetpolicy.Check(targetpolicy.RuleFor(t), netip.AddrPortFrom(addr, uint16(port)), gateways); err != nil {
+			if err := targetpolicy.Check(targetpolicy.RuleFor(t, g), netip.AddrPortFrom(addr, uint16(port)), gateways); err != nil {
 				refused = append(refused, RefusedApp{LocalID: t.LocalID, Reason: err.Error()})
 				continue
 			}
