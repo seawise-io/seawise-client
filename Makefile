@@ -30,7 +30,7 @@ else
 RUN :=
 endif
 
-.PHONY: all test race vet fmt fmt-fix cover build repro image image-agent test-packaging cache-init cache-clean
+.PHONY: all test race vet fmt fmt-fix cover build repro image image-agent notices test-packaging cache-init cache-clean
 
 all: fmt vet race
 
@@ -71,6 +71,12 @@ repro: build
 
 image:
 	docker build --build-arg VERSION=$(VERSION) -t $(IMAGE_TAG) .
+
+# Licence texts of everything linked into the Agent, shipped in its image.
+notices: cache-init
+	$(RUN) bash -c 'set -o pipefail; { go list -deps -f '"'"'{{with .Module}}{{if not .Main}}{"Path":"{{.Path}}","Version":"{{.Version}}","Dir":"{{.Dir}}"}{{end}}{{end}}'"'"' ./cmd/seawise-agent; \
+		printf '"'"'{"Path":"std","Version":"%s","Dir":"%s"}\n'"'"' "$$(go env GOVERSION)" "$$(go env GOROOT)"; } \
+		| python3 .github/scripts/third-party-notices.py THIRD_PARTY_NOTICES.txt'
 
 image-agent:
 	docker build -f Dockerfile.agent --build-arg VERSION=$(VERSION) --build-arg SOURCE_DATE_EPOCH=$(SOURCE_DATE_EPOCH) -t $(AGENT_IMAGE_TAG) .
