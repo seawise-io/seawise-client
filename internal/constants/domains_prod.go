@@ -2,7 +2,7 @@
 
 package constants
 
-// Production: only allow seawise.dev domains for FRP connections.
+// Production: only seawise.dev names.
 var allowedFRPDomains = []string{
 	".seawise.dev",
 }

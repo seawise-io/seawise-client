@@ -1,7 +1,6 @@
-// Package targetpolicy decides which addresses an app may reach. The agent
-// applies it twice: when it renders frpc's config (literal addresses) and in
-// the forwarding proxy's dialer, on the address actually connected to, for
-// every connection.
+// Package targetpolicy decides which addresses an app may reach. The Agent
+// applies it in the forwarder's dialer, on the address actually connected
+// to, for every connection.
 package targetpolicy
 
 import (
