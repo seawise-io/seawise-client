@@ -43,7 +43,7 @@ def render(mods):
     entries = []
     for m in mods:
         path = m.get("Path", "")
-        if not path or path == OWN or path.startswith(OWN + "/") or path in seen:
+        if m.get("Main") or not path or path == OWN or path.startswith(OWN + "/") or path in seen:
             continue
         seen.add(path)
         if not m.get("Dir"):
