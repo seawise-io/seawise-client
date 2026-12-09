@@ -41,7 +41,7 @@ var (
 	ErrWrongLogin   = errors.New("wrong password")
 )
 
-const setupClosedMessage = "Setup timed out for security. Restart the client to set a password."
+const setupClosedMessage = "Setup timed out for security. Restart the Agent to set a password."
 
 type AuthConfig struct {
 	Store      *store.Store

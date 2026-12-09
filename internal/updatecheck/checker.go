@@ -591,7 +591,7 @@ func describe(err error) string {
 	case errors.As(err, &exp):
 		return "signed update information has expired"
 	case errors.As(err, &ver):
-		return "update information is older than what this client has seen"
+		return "update information is older than what this Agent has seen"
 	case errors.As(err, &sig):
 		return "update information is not correctly signed"
 	case errors.As(err, &size):

@@ -388,10 +388,10 @@ func TestAppErrorsMapped(t *testing.T) {
 	h := newReviewHarness(t, []store.Target{{LocalID: "a", Name: "one", Host: "192.168.1.20", Port: 80, Source: store.SourceLocal}})
 	add := `{"name":"x","host":"h","port":1}`
 	del := `{"local_id":"a"}`
-	if w := h.do("POST", "/api/apps/add", add, true); w.Code != http.StatusServiceUnavailable || errorOf(t, w.Body.String()) != "App sync is off on this client, so apps cannot be added here" {
+	if w := h.do("POST", "/api/apps/add", add, true); w.Code != http.StatusServiceUnavailable || errorOf(t, w.Body.String()) != "App sync is off on this Agent, so apps cannot be added here" {
 		t.Fatalf("add without engine %d %s", w.Code, w.Body)
 	}
-	if w := h.do("POST", "/api/apps/delete", del, true); w.Code != http.StatusServiceUnavailable || errorOf(t, w.Body.String()) != "App sync is off on this client, so apps cannot be deleted here" {
+	if w := h.do("POST", "/api/apps/delete", del, true); w.Code != http.StatusServiceUnavailable || errorOf(t, w.Body.String()) != "App sync is off on this Agent, so apps cannot be deleted here" {
 		t.Fatalf("delete without engine %d %s", w.Code, w.Body)
 	}
 	if w := h.do("GET", "/api/apps", "", false); w.Code != 200 {

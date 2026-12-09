@@ -67,7 +67,7 @@ func errJSON(w http.ResponseWriter, status int, msg string) {
 // app locally; the app sync registers it.
 func (s *Server) handleAppAdd(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Apps == nil {
-		errJSON(w, http.StatusServiceUnavailable, "App sync is off on this client, so apps cannot be added here")
+		errJSON(w, http.StatusServiceUnavailable, "App sync is off on this Agent, so apps cannot be added here")
 		return
 	}
 	var req struct {
@@ -120,7 +120,7 @@ func (s *Server) handleAppAdd(w http.ResponseWriter, r *http.Request) {
 // its server id; the app sync deletes it on the server.
 func (s *Server) handleAppDelete(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Apps == nil {
-		errJSON(w, http.StatusServiceUnavailable, "App sync is off on this client, so apps cannot be deleted here")
+		errJSON(w, http.StatusServiceUnavailable, "App sync is off on this Agent, so apps cannot be deleted here")
 		return
 	}
 	var req struct {

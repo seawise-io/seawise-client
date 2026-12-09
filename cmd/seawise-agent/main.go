@@ -38,13 +38,13 @@ import (
 	"github.com/seawise/client/internal/visitor"
 )
 
-const usage = `seawise-agent: the Seawise.io client, version 2.
+const usage = `seawise-agent: the Seawise.io Agent.
 
 Usage: seawise-agent [serve] [--port N | -p N]
 
 "serve" and --port/-p are accepted as in 1.x; --port overrides
 SEAWISE_PORT. Everything else is set through environment variables; see
-cmd/seawise-agent/README.md.
+https://github.com/seawise-io/seawise-client/blob/main/cmd/seawise-agent/README.md#settings
 `
 
 func main() {
@@ -306,7 +306,7 @@ func startAdminUI(ctx context.Context, log *slog.Logger, st *store.Store, a *age
 		log.Warn("No password set. Open the admin UI and set one within "+adminui.FirstRunWindowText()+".", "port", port)
 		t := time.AfterFunc(time.Until(auth.SetupDeadline()), func() {
 			if auth.SetupRequired() {
-				log.Warn("Setup window closed. Restart the client to set a password.")
+				log.Warn("Setup window closed. Restart the Agent to set a password.")
 			}
 		})
 		context.AfterFunc(ctx, func() { t.Stop() })

@@ -286,9 +286,9 @@ func (a *Agent) SetKillSwitch(ctx context.Context, on bool) error {
 	kind := intentRelease
 	if on {
 		kind = intentHold
-		a.log.Warn("kill switch on: all tunnels dropped")
+		a.log.Warn("Pause all on: every app is offline")
 	} else {
-		a.log.Info("kill switch off")
+		a.log.Info("Pause all off: apps resumed")
 	}
 	_, serr := a.send(context.WithoutCancel(ctx), kind, HoldKillSwitch)
 	if !persisted {

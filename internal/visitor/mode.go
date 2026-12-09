@@ -65,7 +65,7 @@ func OpenMode(dir string, log *slog.Logger) (*ModeStore, error) {
 		}
 	}
 	m.cur.Error = "unreadable"
-	log.Warn("visitor-token mode file unusable; visitors are observed until SeaWise sets the mode again", "error", err)
+	log.Warn("visitor-token mode file unusable; visitors are observed until Seawise.io sets the mode again", "error", err)
 	return m, nil
 }
 

@@ -35,7 +35,7 @@ published repository:
   pull          -url URL -dir D -root ROOT.json
 
 pull verifies the repository from ROOT.json (the pinned root) before
-writing anything. Snapshot and timestamp are signed by the SeaWise
+writing anything. Snapshot and timestamp are signed by the Seawise.io
 publishing job, the only online signer.
 
 anywhere:

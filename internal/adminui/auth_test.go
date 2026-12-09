@@ -458,7 +458,7 @@ func TestSetupWindowOverHTTP(t *testing.T) {
 		t.Fatalf("status after the window %v", st)
 	}
 	w := post(s, "/api/setup", `{"password":"correct horse battery"}`, host, nil)
-	if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "Setup timed out for security. Restart the client to set a password.") {
+	if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "Setup timed out for security. Restart the Agent to set a password.") {
 		t.Fatalf("setup after the window %d %s", w.Code, w.Body.String())
 	}
 }
