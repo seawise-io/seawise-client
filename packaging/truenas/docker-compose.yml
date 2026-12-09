@@ -2,7 +2,7 @@
 # 568 is the TrueNAS "apps" user and group.
 services:
   seawise:
-    image: ghcr.io/seawise-io/seawise-client:beta
+    image: ghcr.io/seawise-io/seawise-client:latest
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]

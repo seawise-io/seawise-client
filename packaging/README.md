@@ -1,10 +1,8 @@
-# Packaging templates (unpublished)
+# Packaging templates
 
-Starting points for Docker and for NAS and home-server app stores. None of
-these are submitted or published anywhere yet. They all use the client v2
-image on the `:beta` channel (`ghcr.io/seawise-io/seawise-client:beta`).
-v2 is published only as `:2.x.y`, `:2`, `:beta` and `:stable` (a signed
-promotion of a `:2.x.y` release); `:latest` stays on v1.
+Hardened starting points for Docker and for NAS and home-server app stores.
+They all run the Seawise.io Agent from `ghcr.io/seawise-io/seawise-client:latest`.
+Use `:2` to stay on 2.x when a later major version ships.
 
 | Folder | Platform | Format |
 |---|---|---|
@@ -28,11 +26,11 @@ docker run -d --name seawise --restart unless-stopped \
   --user 1000:1000 --read-only --cap-drop ALL \
   --security-opt no-new-privileges \
   -v "$PWD/config:/config" -p 127.0.0.1:8082:8082 \
-  ghcr.io/seawise-io/seawise-client:beta
+  ghcr.io/seawise-io/seawise-client:latest
 ```
 
 Started as root with `PUID`/`PGID` (the NAS templates, and installs
-upgraded from v1), the entrypoint hands root-owned files in the data folder
+upgraded from 1.x), the entrypoint hands root-owned files in the data folder
 to `PUID:PGID` and then runs the agent as that user, so it needs `CHOWN`,
 `SETUID` and `SETGID` and nothing else. Existing IDs such as GID 100
 (`users`) are fine. The agent never runs with user or group 0: `PUID=0`,
@@ -40,7 +38,7 @@ to `PUID:PGID` and then runs the agent as that user, so it needs `CHOWN`,
 agent always runs with `no_new_privs`.
 
 The data folder must be `/config` or `/data` (or a folder inside them), and
-it must be empty or already hold SeaWise client data; any other folder is
+it must be empty or already hold Seawise.io Agent or 1.x client data; any other folder is
 refused rather than handed over, so mapping a parent folder such as
 `/mnt/user/appdata` by mistake changes nothing. Mounts inside the data
 folder are left alone.

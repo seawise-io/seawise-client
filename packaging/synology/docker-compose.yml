@@ -2,7 +2,7 @@
 # Set PUID to your DSM user's ID (id -u over SSH); GID 100 is "users".
 services:
   seawise:
-    image: ghcr.io/seawise-io/seawise-client:beta
+    image: ghcr.io/seawise-io/seawise-client:latest
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]

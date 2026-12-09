@@ -1,11 +1,12 @@
+# Anyone who reaches port 8082 in the first 5 minutes after start can set
+# the web UI password, so set it right away.
 services:
   seawise:
     image: ghcr.io/seawise-io/seawise-client:latest
     container_name: seawise
     restart: unless-stopped
-    network_mode: host
-    environment:
-      SEAWISE_HOST_NETWORK: "true"
+    ports:
+      - "8082:8082"
     volumes:
       - seawise-data:/config
     logging:

@@ -3,7 +3,7 @@
 #   mkdir -p config && sudo chown 1000:1000 config
 services:
   seawise:
-    image: ghcr.io/seawise-io/seawise-client:beta
+    image: ghcr.io/seawise-io/seawise-client:latest
     restart: unless-stopped
     user: "1000:1000"
     read_only: true
