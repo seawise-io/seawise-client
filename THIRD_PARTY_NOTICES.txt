@@ -3,7 +3,7 @@ Third-party software in the Seawise.io Agent
 The Agent is MIT licensed (see LICENSE). It includes the following
 software, each under its own licence, reproduced below.
 
-  Go standard library go1.27.2 (BSD-3-Clause)
+  Go standard library go1.27.5 (BSD-3-Clause)
   filippo.io/edwards25519 v1.2.0 (BSD-3-Clause)
   github.com/google/go-containerregistry v0.22.1 (Apache-2.0)
   github.com/libp2p/go-buffer-pool v0.0.2 (MIT)
@@ -21,7 +21,7 @@ software, each under its own licence, reproduced below.
   google.golang.org/protobuf v1.36.12 (BSD-3-Clause)
 
 ==============================================================================
-Go standard library go1.27.2
+Go standard library go1.27.5
 Licence: BSD-3-Clause
 ==============================================================================
 

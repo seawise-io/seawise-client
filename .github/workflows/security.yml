@@ -34,7 +34,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.2"
+          go-version: "1.27.5"
 
       - name: Install govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
@@ -55,10 +55,10 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.2"
+          go-version: "1.27.5"
 
       - name: Install gosec
-        run: go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
+        run: go install github.com/securego/gosec/v2/cmd/gosec@v2.25.0
 
       - name: Run gosec
         run: gosec -severity medium -track-suppressions ./...

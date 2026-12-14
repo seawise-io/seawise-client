@@ -1,7 +1,7 @@
 # All Go commands run inside a pinned toolchain image so results do not
 # depend on the host. Set GO_DOCKER=0 to use a local Go toolchain instead.
 
-GO_IMAGE ?= golang:1.27.2-bookworm@sha256:5cf287a799e6b94384bad13d16b14904c531f51ba65792237e122ce42b392f61
+GO_IMAGE ?= golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
 GO_CACHE_VOLUME ?= seawise-gomod
 GO_DOCKER ?= 1
 PKGS ?= ./...

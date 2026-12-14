@@ -31,11 +31,11 @@ class RenderTest(unittest.TestCase):
             {"Path": "example.com/a", "Version": "v2.0.0", "Dir": self.module("a", {"COPYING": MIT})},
             {"Path": "github.com/seawise-io/seawise-client/tunnelwire", "Version": "v0.0.0", "Dir": "/nowhere"},
             {"Path": "example.com/main", "Main": True, "Dir": "/nowhere"},
-            {"Path": "std", "Version": "go1.27.2", "Dir": self.module("go", {"LICENSE": MIT})},
+            {"Path": "std", "Version": "go1.27.5", "Dir": self.module("go", {"LICENSE": MIT})},
         ]
         text, errors = tpn.render(mods)
         self.assertEqual(errors, [])
-        self.assertLess(text.index("Go standard library go1.27.2 (MIT)"), text.index("example.com/a v2.0.0 (MIT)"))
+        self.assertLess(text.index("Go standard library go1.27.5 (MIT)"), text.index("example.com/a v2.0.0 (MIT)"))
         self.assertLess(text.index("example.com/a v2.0.0 (MIT)"), text.index("example.com/b v1.0.0 (MIT)"))
         self.assertIn("--- NOTICE ---\n\nb notice", text)
         self.assertNotIn("seawise-client", text)

@@ -34,3 +34,4 @@ coverage.out
 
 # Accessibility check tooling
 tools/a11y/node_modules/
+__pycache__/
