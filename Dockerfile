@@ -1,5 +1,5 @@
 # Build stage: pinned by digest; bump with go.mod's toolchain version
-FROM golang:1.26.11-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS builder
+FROM golang:1.27.0-alpine@sha256:4c9fe60190a2a3350ddc51de80d0224b8a6698d12bdfc999fee45ea9d6c46dbc AS builder
 
 WORKDIR /app
 
@@ -24,7 +24,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build \
     -o /seawise-client ./cmd/seawise
 
 # FRP client download stage (with checksum verification)
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS frp-downloader
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS frp-downloader
 ARG FRP_VERSION=0.68.1
 ARG TARGETARCH=amd64
 # SHA-256 checksums from https://github.com/fatedier/frp/releases/download/v0.68.1/frp_sha256_checksums.txt
@@ -40,7 +40,7 @@ RUN apk add --no-cache curl tar && \
     mv /tmp/frp_${FRP_VERSION}_linux_${TARGETARCH}/LICENSE /frp-LICENSE
 
 # Runtime stage
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 RUN apk add --no-cache ca-certificates su-exec
 
