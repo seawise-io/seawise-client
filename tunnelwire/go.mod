@@ -1,6 +1,6 @@
 module github.com/seawise-io/seawise-client/tunnelwire
 
-go 1.27.0
+go 1.27.2
 
 require (
 	github.com/libp2p/go-yamux/v5 v5.1.0
