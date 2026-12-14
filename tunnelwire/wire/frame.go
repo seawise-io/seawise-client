@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"math"
 	"os"
 	"time"
 )
@@ -20,7 +21,7 @@ func AppendControlFrame(dst, msg []byte) ([]byte, error) {
 	if len(msg) > MaxControlMessage {
 		return dst, fail(CodeTooLarge, "control")
 	}
-	dst = binary.BigEndian.AppendUint32(dst, uint32(len(msg)))
+	dst = binary.BigEndian.AppendUint32(dst, uint32(len(msg))) // #nosec G115 -- at most MaxControlMessage
 	return append(dst, msg...), nil
 }
 
@@ -87,10 +88,10 @@ func appendFrame16(dst, msg []byte, max int, field string) ([]byte, error) {
 	if len(msg) == 0 {
 		return dst, fail(CodeEmpty, field)
 	}
-	if len(msg) > max {
+	if len(msg) > max || len(msg) > math.MaxUint16 {
 		return dst, fail(CodeTooLarge, field)
 	}
-	dst = binary.BigEndian.AppendUint16(dst, uint16(len(msg)))
+	dst = binary.BigEndian.AppendUint16(dst, uint16(len(msg))) // #nosec G115 -- checked above
 	return append(dst, msg...), nil
 }
 

@@ -32,7 +32,7 @@ func AppendPeerHello(dst []byte, h PeerHello) ([]byte, error) {
 	if !wire.ValidEdgeID(h.EdgeID) {
 		return dst, fail(CodeMalformed)
 	}
-	dst = append(dst, byte(len(h.EdgeID)))
+	dst = append(dst, byte(len(h.EdgeID))) // #nosec G115 -- ValidEdgeID caps the length
 	dst = append(dst, h.EdgeID...)
 	return append(dst, h.Nonce[:]...), nil
 }

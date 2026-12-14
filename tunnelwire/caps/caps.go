@@ -64,7 +64,7 @@ func MaxStreams(budget int64, window uint32) uint32 {
 	if n > MaxStreamsLimit {
 		return MaxStreamsLimit
 	}
-	return uint32(n)
+	return uint32(n) // #nosec G115 -- 0..MaxStreamsLimit
 }
 
 // SessionStreams returns HelloAck.max_streams: the least of the agent's

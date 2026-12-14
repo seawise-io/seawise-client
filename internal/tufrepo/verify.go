@@ -134,7 +134,7 @@ func Pull(ctx context.Context, hc *http.Client, base, dir string, trustedRoot []
 		return err
 	}
 	get := func(name string, max int64) ([]byte, error) {
-		full, err := url.JoinPath(base, "metadata", name)
+		full, err := url.JoinPath(base, "metadata", name) // #nosec G125 -- name is a role file name built here
 		if err != nil {
 			return nil, err
 		}

@@ -91,7 +91,7 @@
     {
       "name": "bytes-after-upgrade-request-before-101",
       "kind": "request",
-      "input": "GET /ws HTTP/1.1\r\nHost: app.example.test\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n\ufffd\u0005hello",
+      "input": "GET /ws HTTP/1.1\r\nHost: app.example.test\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n�\u0005hello",
       "expect": "trailing_bytes"
     },
     {
