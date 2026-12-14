@@ -124,9 +124,9 @@ const Dir = "../testdata/vectors"
 func Sync(name string, want []byte, update bool) (bool, error) {
 	path := filepath.Join(Dir, name)
 	if update {
-		return true, os.WriteFile(path, want, 0o644)
+		return true, os.WriteFile(path, want, 0o644) // #nosec G306 -- committed test vector
 	}
-	got, err := os.ReadFile(path)
+	got, err := os.ReadFile(path) // #nosec G304 -- file under the vectors folder
 	if err != nil {
 		return false, err
 	}
@@ -134,7 +134,9 @@ func Sync(name string, want []byte, update bool) (bool, error) {
 }
 
 // Load reads a committed vector file.
-func Load(name string) ([]byte, error) { return os.ReadFile(filepath.Join(Dir, name)) }
+func Load(name string) ([]byte, error) {
+	return os.ReadFile(filepath.Join(Dir, name)) // #nosec G304 -- file under the vectors folder
+}
 
 // Pretty indents a vector file and ends it with a newline.
 func Pretty(v any) []byte {

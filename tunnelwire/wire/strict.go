@@ -160,7 +160,7 @@ func checkVarint(fd protoreflect.FieldDescriptor, v uint64) error {
 			return fail(CodeBadValue, name)
 		}
 	case protoreflect.EnumKind:
-		s := int64(v)
+		s := int64(v) // #nosec G115 -- negative enums are sign-extended varints
 		if s < math.MinInt32 || s > math.MaxInt32 {
 			return fail(CodeBadValue, name)
 		}
