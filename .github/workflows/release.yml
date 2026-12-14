@@ -283,7 +283,7 @@ jobs:
             manifest:org.opencontainers.image.source=https://github.com/seawise-io/seawise-client
             manifest:org.opencontainers.image.licenses=MIT
           build-args: |
-            VERSION=v${{ needs.classify.outputs.version }}
+            VERSION=${{ needs.classify.outputs.version }}
             SOURCE_DATE_EPOCH=${{ steps.source-date.outputs.epoch }}
           cache-from: type=gha,scope=agent
           cache-to: type=gha,mode=max,scope=agent
