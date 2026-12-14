@@ -29,7 +29,8 @@ ARG VERSION=dev
 ARG SOURCE_DATE_EPOCH=
 ARG TARGETARCH=amd64
 ARG TARGETVARIANT=
-RUN GOARM="" && \
+RUN case "${VERSION}" in v*) echo "VERSION must be a bare semver like 2.0.0" >&2; exit 1;; esac && \
+    GOARM="" && \
     if [ "${TARGETARCH}" = "arm" ]; then GOARM="${TARGETVARIANT#v}"; fi && \
     CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} GOARM=${GOARM} go build \
     -trimpath -buildvcs=false \
