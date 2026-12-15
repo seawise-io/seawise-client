@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	pb "github.com/seawise-io/seawise-client/tunnelwire/tunnelpb"
+
+	"github.com/seawise/client/internal/store"
 )
 
 func unregistered(h *harness) []string {
@@ -165,5 +167,107 @@ func TestLimitRefusalCodes(t *testing.T) {
 		if got := limitRefusal(c.code, c.body); got != c.want {
 			t.Errorf("%d %+v: %v", c.code, c.body, got)
 		}
+	}
+}
+
+// An app the owner deleted on the website while this Agent was offline is
+// turned off here at the next list, with no stale link, and never sent
+// again.
+func TestOwnerDeleteWhileOfflineTurnsAppOff(t *testing.T) {
+	for _, relayed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("relayed=%v", relayed), func(t *testing.T) {
+			h, keep, gone := offlineDelete(t, relayed, (*fakeAPI).ownerDelete)
+			if got := len(h.api.requests(pb.DeviceMethod_REGISTER_APPS)); got != 0 {
+				t.Fatalf("%d registers after the delete", got)
+			}
+			registeredOn(t, h.api, 1)
+			tg := byName(h, "Gone")
+			if tg == nil || !tg.Disabled || !tg.RemovedFromAccount || tg.ServerServiceID != "" || tg.Subdomain != "" || tg.LocalID == gone {
+				t.Fatalf("deleted app still linked: %+v", tg)
+			}
+			if h.target(keep).ServerServiceID == "" || len(h.e.Problems()) != 0 {
+				t.Fatalf("targets %+v problems %v", h.targets(), h.e.Problems())
+			}
+		})
+	}
+}
+
+// Without a tombstone naming the app, its stale link and address are
+// dropped and the refusal of registering it again is kept for the app.
+func TestServerAppGoneWithoutTombstone(t *testing.T) {
+	for _, relayed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("relayed=%v", relayed), func(t *testing.T) {
+			h, keep, gone := offlineDelete(t, relayed, (*fakeAPI).ownerDeleteUnrecorded)
+			registeredOn(t, h.api, 1)
+			tg := h.target(gone)
+			if tg == nil || tg.Disabled || tg.ServerServiceID != "" || tg.Subdomain != "" {
+				t.Fatalf("stale link kept: %+v", tg)
+			}
+			if p := h.e.Problems(); len(p) != 1 || p[gone] != "name_taken" || h.target(keep).ServerServiceID == "" {
+				t.Fatalf("problems %v", p)
+			}
+		})
+	}
+}
+
+// offlineDelete registers Keep and Gone, deletes Gone on the server while
+// the Agent cannot reach it, then lets the Agent list again. Register calls
+// before the delete are cleared from the fake's log.
+func offlineDelete(t *testing.T, relayed bool, del func(*fakeAPI, string)) (*harness, string, string) {
+	t.Helper()
+	h := newHarness(t)
+	h.settle(20)
+	keep, err := h.e.Add("Keep", "10.0.0.1", 80)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone, err := h.e.Add("Gone", "10.0.0.2", 81)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.settle(20)
+	registeredOn(t, h.api, 2)
+	h.api.mu.Lock()
+	h.api.relayed = relayed
+	h.api.calls = nil
+	h.api.mu.Unlock()
+	h.clk.Add(DefaultListEvery)
+	h.api.push(timeout(), timeout())
+	h.steps(2)
+	del(h.api, gone)
+	h.clk.Add(DefaultListEvery)
+	h.settle(40)
+	return h, keep, gone
+}
+
+func byName(h *harness, name string) *store.Target {
+	for _, t := range h.targets() {
+		if t.Name == name {
+			return &t
+		}
+	}
+	return nil
+}
+
+// A refusal of an app already registered stays visible for that app.
+func TestRegisteredAppRefusalShown(t *testing.T) {
+	h := newHarness(t)
+	h.settle(20)
+	id, err := h.e.Add("A", "10.0.0.1", 80)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.settle(20)
+	h.api.addV1App("B", "10.0.0.9", 90, "taken-b")
+	if err := h.st.Update(func(s *store.State) error {
+		s.Targets[0].Name = "B"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.e.Kick()
+	h.settle(40)
+	if h.target(id).ServerServiceID == "" || h.e.Problems()[id] != "name_taken" {
+		t.Fatalf("target %+v problems %v", h.target(id), h.e.Problems())
 	}
 }

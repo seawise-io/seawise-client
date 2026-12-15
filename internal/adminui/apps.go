@@ -65,12 +65,12 @@ func rowOf(t store.Target, problem string) appRow {
 	switch {
 	case t.Disabled:
 		status = "disabled"
-	case t.ServerServiceID != "":
-		status = "registered"
 	case problem == appsync.ReasonLimit:
 		status, syncErr = "over-limit", problemText(problem)
 	case problem != "":
 		status, syncErr = "not-synced", problemText(problem)
+	case t.ServerServiceID != "":
+		status = "registered"
 	}
 	url := ""
 	if t.Subdomain != "" {

@@ -378,8 +378,17 @@ func TestAppsListShowsSyncProblems(t *testing.T) {
 	if a := got.Apps[1]; a.Status != "not-synced" || a.SyncError == "" {
 		t.Errorf("failed: %+v", a)
 	}
-	if a := got.Apps[2]; a.Status != "registered" || a.SyncError != "" {
-		t.Errorf("registered: %+v", a)
+	if a := got.Apps[2]; a.Status != "over-limit" || a.SyncError == "" {
+		t.Errorf("registered app refused: %+v", a)
+	}
+	h.s.cfg.Apps = &problemApps{problems: map[string]string{ok: "name_taken"}}
+	w = h.do("GET", "/api/apps", "", false)
+	got.Apps = nil
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got.Apps[2].Status != "not-synced" || !strings.Contains(got.Apps[2].SyncError, "has this name") {
+		t.Errorf("name taken: %s", w.Body)
+	}
+	if got.Apps[0].Status != "local-only" || got.Apps[0].SyncError != "" {
+		t.Errorf("no problem: %+v", got.Apps[0])
 	}
 }
 

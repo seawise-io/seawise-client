@@ -970,6 +970,7 @@ func (e *Engine) applyList(l listAnswer, adopting bool, now time.Time, relayed b
 		e.needConfirm()
 	}
 	removed := []string{}
+	var vanished []string
 	var notices []string
 	adoptName := map[string]string{}
 	skip := map[string]bool{}
@@ -1014,6 +1015,17 @@ func (e *Engine) applyList(l listAnswer, adopting bool, now time.Time, relayed b
 		for i := range s.Targets {
 			t := &s.Targets[i]
 			a, ok := byLocal[t.LocalID]
+			if _, listed := byID[t.ServerServiceID]; !ok && !adopting && t.ServerServiceID != "" && !listed {
+				// Its server app is gone: the link and address are stale.
+				// Absence deletes nothing, so the app is registered again.
+				if !auth {
+					e.needConfirm()
+					continue
+				}
+				vanished = append(vanished, t.LocalID)
+				t.ServerServiceID, t.Subdomain, t.ServerPublic = "", "", false
+				continue
+			}
 			if !ok {
 				if !adopting || t.ServerServiceID == "" || tomb[t.LocalID] || !importedAccount ||
 					(t.Source != store.SourceV1Machine && t.Source != store.SourceV1FRPC) {
@@ -1054,7 +1066,7 @@ func (e *Engine) applyList(l listAnswer, adopting bool, now time.Time, relayed b
 				}
 			}
 		}
-		if !changed && len(removed) == 0 {
+		if !changed && len(removed) == 0 && len(vanished) == 0 {
 			return errUnchanged
 		}
 		return nil
@@ -1062,9 +1074,13 @@ func (e *Engine) applyList(l listAnswer, adopting bool, now time.Time, relayed b
 	if err := persisted(err); err != nil {
 		return fmt.Errorf("record app list: %w", err)
 	}
-	e.changed = e.changed || changed || len(removed) > 0
+	e.changed = e.changed || changed || len(removed) > 0 || len(vanished) > 0
 	for _, id := range removed {
 		e.log.Info("app deleted on the server; turned off here", "local_id", id)
+	}
+	for _, id := range vanished {
+		e.log.Info("app missing from the server list; registering it again", "local_id", id)
+		e.box.Registered = removeID(e.box.Registered, id)
 	}
 	if auth {
 		for _, d := range l.Deleted {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"sync"
 	"testing"
@@ -68,6 +69,8 @@ type fakeAPI struct {
 	// it with overLimit.
 	limit     int
 	overLimit Response
+	// held are names a new register is refused with name_taken.
+	held []string
 }
 
 func newFakeAPI() *fakeAPI { return &fakeAPI{dedupe: map[string]stored{}} }
@@ -242,6 +245,9 @@ func (f *fakeAPI) register(body []byte) Response {
 			}
 		}
 		if a == nil {
+			if slices.Contains(f.held, it.Name) {
+				return jsonResp(409, map[string]any{"error": "name_taken", "index": i, "local_id": it.LocalID})
+			}
 			for _, c := range f.apps {
 				if c.Name == it.Name {
 					return jsonResp(409, map[string]any{"error": "name_taken", "index": i, "local_id": it.LocalID})
@@ -336,6 +342,24 @@ func (f *fakeAPI) removeApp(a *fakeApp) {
 	if a.LocalID != "" {
 		f.tombstones = append(f.tombstones, a.LocalID)
 	}
+}
+
+// ownerDeleteUnrecorded deletes an app with no tombstone naming its
+// local_id; its name stays taken for a new register.
+func (f *fakeAPI) ownerDeleteUnrecorded(lid string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	a := f.byLocal(lid)
+	if a == nil {
+		return
+	}
+	for i, c := range f.apps {
+		if c == a {
+			f.apps = append(f.apps[:i], f.apps[i+1:]...)
+			break
+		}
+	}
+	f.held = append(f.held, a.Name)
 }
 
 // ownerDelete deletes an app as the owner does on the website.
