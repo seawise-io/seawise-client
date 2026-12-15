@@ -86,12 +86,13 @@ func TestDisconnectKeyed(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			st, ks, kid := keyedStore(t)
 			send := &fakeSender{answer: c.answer, err: c.err}
-			reconciled, cancelled, legacy := 0, 0, 0
+			reconciled, cancelled, legacy, kicked := 0, 0, 0, 0
 			d := &disconnector{log: slog.Default(), st: st, keys: ks, call: send,
 				legacy:        func(context.Context, string) error { legacy++; return nil },
 				legacyAllowed: func(store.State) bool { return true },
 				cancelPairing: func() { cancelled++ },
-				reconcile:     func(context.Context) error { reconciled++; return nil }}
+				reconcile:     func(context.Context) error { reconciled++; return nil },
+				kick:          func() { kicked++ }}
 			got, err := d.Disconnect(context.Background())
 			if err != nil || got.Told != c.told {
 				t.Fatalf("got %+v %v, want told %v", got, err, c.told)
@@ -106,8 +107,8 @@ func TestDisconnectKeyed(t *testing.T) {
 			if k, ok := r.Key.(*identity.Key); !ok || k.KeyID() != kid {
 				t.Fatalf("signed with %v", r.Key)
 			}
-			if legacy != 0 || reconciled != 1 || cancelled != 1 {
-				t.Fatalf("legacy %d, reconcile %d, cancel %d", legacy, reconciled, cancelled)
+			if legacy != 0 || reconciled != 1 || cancelled != 1 || kicked != 1 {
+				t.Fatalf("legacy %d, reconcile %d, cancel %d, app sync kicked %d", legacy, reconciled, cancelled, kicked)
 			}
 			checkForgotten(t, st)
 			if k, err := ks.Current(); err != nil || k.KeyID() == kid {

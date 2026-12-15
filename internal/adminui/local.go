@@ -58,7 +58,11 @@ func (s *Server) handleAccessLog(w http.ResponseWriter, r *http.Request) {
 	}
 	rows := make([]accessRow, 0, len(page.Entries))
 	for _, e := range page.Entries {
-		rows = append(rows, accessRow{Entry: e, Name: names[e.App]})
+		name, ok := names[e.App]
+		if !ok {
+			name = "Deleted app"
+		}
+		rows = append(rows, accessRow{Entry: e, Name: name})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"entries": rows, "next": page.Next})
 }

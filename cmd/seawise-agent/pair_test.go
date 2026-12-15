@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/seawise-io/seawise-client/tunnelwire/ladder"
 
@@ -18,16 +19,31 @@ func TestPairingNeedsAKeystore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := startPairing(context.Background(), slog.Default(), st, nil, call, nil, nil); p != nil {
+	if p := startPairing(context.Background(), slog.Default(), st, nil, call, nil, nil, nil); p != nil {
 		t.Fatal("pairing without a keystore")
 	}
-	p := startPairing(context.Background(), slog.Default(), st, ks, call, nil, nil)
+	p := startPairing(context.Background(), slog.Default(), st, ks, call, nil, nil, nil)
 	if p == nil {
 		t.Fatal("no pairing with a keystore")
 	}
 	if s := p.Status(); s.State != "paired" {
 		t.Fatalf("imported account shows %+v", s)
 	}
+}
+
+func TestOnPairedKicksAppSync(t *testing.T) {
+	kicked := 0
+	reconciled := make(chan struct{}, 1)
+	onPaired(func(context.Context) error { reconciled <- struct{}{}; return nil }, func() { kicked++ })(context.Background())
+	if kicked != 1 {
+		t.Fatalf("app sync kicked %d times", kicked)
+	}
+	select {
+	case <-reconciled:
+	case <-time.After(10 * time.Second):
+		t.Fatal("tunnel not reconciled")
+	}
+	onPaired(func(context.Context) error { return nil }, nil)(context.Background())
 }
 
 func TestNeedsReconnect(t *testing.T) {

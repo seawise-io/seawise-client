@@ -38,6 +38,8 @@ type disconnector struct {
 	legacyAllowed func(store.State) bool
 	cancelPairing func()
 	reconcile     func(context.Context) error
+	// kick wakes the app sync so it stops for the old server.
+	kick func()
 }
 
 func (d *disconnector) Disconnect(ctx context.Context) (adminui.Disconnected, error) {
@@ -54,6 +56,9 @@ func (d *disconnector) Disconnect(ctx context.Context) (adminui.Disconnected, er
 	cancel()
 	if err := d.forget(); err != nil {
 		return adminui.Disconnected{}, err
+	}
+	if d.kick != nil {
+		d.kick()
 	}
 	if d.keys != nil {
 		// The next pairing offers a new key; the old one is never used again.

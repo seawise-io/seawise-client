@@ -25,17 +25,16 @@ import (
 // without a keystore. A fresh install pairs only this way; a paired one
 // pairs again only once it cannot use its account. A code kept from an
 // earlier run is polled again.
-func startPairing(ctx context.Context, log *slog.Logger, st *store.Store, keys identity.Keystore, call *devicecall.Caller, a *agent.Agent, enrolment func() enrol.Status) adminui.Pairing {
+func startPairing(ctx context.Context, log *slog.Logger, st *store.Store, keys identity.Keystore, call *devicecall.Caller, a *agent.Agent, enrolment func() enrol.Status, kickApps func()) adminui.Pairing {
 	if keys == nil {
 		return nil
 	}
 	p, err := pair.New(pair.Config{
 		Context: ctx, Store: st, Keys: keys, Caller: call,
-		Origin: func() string { return apiURL(st) },
-		WebURL: envOr("SEAWISE_WEB_URL", constants.DefaultWebURL),
-		Logger: log,
-		// The edge learns a new device key shortly after the server stores it.
-		OnPaired: func(ctx context.Context) { time.AfterFunc(2*time.Second, func() { _ = a.Reconcile(ctx) }) },
+		Origin:   func() string { return apiURL(st) },
+		WebURL:   envOr("SEAWISE_WEB_URL", constants.DefaultWebURL),
+		Logger:   log,
+		OnPaired: onPaired(func(ctx context.Context) error { return a.Reconcile(ctx) }, kickApps),
 		Reconnectable: func() bool {
 			return needsReconnect(st.State(), keys, enrolment, func() string { return tunnelHold(ctx, a) })
 		},
@@ -46,6 +45,18 @@ func startPairing(ctx context.Context, log *slog.Logger, st *store.Store, keys i
 	}
 	p.Resume()
 	return p
+}
+
+// onPaired starts the app sync for the new server at once, so apps kept
+// from before are registered there without a restart.
+func onPaired(reconcile func(context.Context) error, kickApps func()) func(context.Context) {
+	return func(ctx context.Context) {
+		if kickApps != nil {
+			kickApps()
+		}
+		// The edge learns a new device key shortly after the server stores it.
+		time.AfterFunc(2*time.Second, func() { _ = reconcile(ctx) })
+	}
 }
 
 // needsReconnect reports whether the stored account can no longer be used:
