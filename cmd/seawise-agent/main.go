@@ -167,8 +167,12 @@ func main() {
 	// they use the token.
 	legacyGate := &sync.RWMutex{}
 	enrolment := startEnrolment(ctx, log, st, keys, call, a, legacyGate)
-	pairing := startPairing(ctx, log, st, keys, call, a, enrolment)
 	apps, appsActive, appEngine := startAppSync(ctx, log, st, keys, call, a)
+	var kickApps func()
+	if appEngine != nil {
+		kickApps = appEngine.Kick
+	}
+	pairing := startPairing(ctx, log, st, keys, call, a, enrolment, kickApps)
 	startHealthProbe(ctx, log, st, cfg.Gateways, guard, tunnelUp(ctx, a), appEngine)
 	syncer, err := controlplane.NewSyncer(controlplane.SyncerConfig{Client: cp, Store: st, Agent: a, Version: constants.Version, Logger: log, SkipList: appsActive,
 		Legacy: func() bool { return enrol.LegacyAllowed(st.State()) }, Gate: legacyGate})
@@ -184,7 +188,7 @@ func main() {
 
 	disc := &disconnector{
 		log: log, st: st, keys: keys, call: call, gate: legacyGate,
-		legacy: cp.Disconnect, legacyAllowed: enrol.LegacyAllowed, reconcile: a.Reconcile,
+		legacy: cp.Disconnect, legacyAllowed: enrol.LegacyAllowed, reconcile: a.Reconcile, kick: kickApps,
 	}
 	if pairing != nil {
 		disc.cancelPairing = pairing.Cancel

@@ -630,8 +630,10 @@ func (e *Engine) bindServer(serverID string) error {
 		return e.save()
 	}
 	e.box = emptyFile(serverID)
-	e.attempts, e.failures, e.waitUntil, e.nextList = 0, 0, time.Time{}, time.Time{}
+	e.attempts, e.failures, e.nonceRetried, e.waitUntil, e.nextList = 0, 0, false, time.Time{}, time.Time{}
 	e.refused, e.split, e.relinks = map[string]refusal{}, map[string]bool{}, nil
+	e.confirm, e.confirmAt, e.directFails = false, time.Time{}, 0
+	e.lastHealth, e.lastHealthAt, e.healthFails, e.healthWait = nil, time.Time{}, 0, time.Time{}
 	e.status = Status{Mode: ModeV2}
 	return e.save()
 }

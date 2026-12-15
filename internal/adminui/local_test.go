@@ -66,7 +66,7 @@ func TestAccessLogEndpoint(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &page); err != nil {
 		t.Fatal(err)
 	}
-	if len(page.Entries) != 2 || page.Next == "" || page.Entries[0].App != "gone" || page.Entries[0].Name != "" || page.Entries[1].Name != "<b>site</b>" {
+	if len(page.Entries) != 2 || page.Next == "" || page.Entries[0].App != "gone" || page.Entries[0].Name != "Deleted app" || page.Entries[1].Name != "<b>site</b>" {
 		t.Fatalf("page = %+v", page)
 	}
 	w = h.do("GET", "/api/access-log?limit=2&cursor="+page.Next, "", false)
