@@ -350,6 +350,39 @@ func TestAppsListShape(t *testing.T) {
 	}
 }
 
+type problemApps struct {
+	fakeApps
+	problems map[string]string
+}
+
+func (f *problemApps) Problems() map[string]string { return f.problems }
+
+func TestAppsListShowsSyncProblems(t *testing.T) {
+	over, failed, ok := "aaaaaaaa-0000-4000-8000-000000000001", "aaaaaaaa-0000-4000-8000-000000000002", "aaaaaaaa-0000-4000-8000-000000000003"
+	h := newReviewHarness(t, []store.Target{
+		{LocalID: over, Name: "Over", Host: "10.0.0.1", Port: 80, Source: store.SourceLocal},
+		{LocalID: failed, Name: "Failed", Host: "10.0.0.2", Port: 81, Source: store.SourceLocal},
+		{LocalID: ok, Name: "Ok", Host: "10.0.0.3", Port: 82, ServerServiceID: "bbbbbbbb-0000-4000-8000-000000000003", Source: store.SourceLocal},
+	})
+	h.s.cfg.Apps = &problemApps{problems: map[string]string{over: appsync.ReasonLimit, failed: "status 500", ok: appsync.ReasonLimit}}
+	w := h.do("GET", "/api/apps", "", false)
+	var got struct {
+		Apps []appRow `json:"apps"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || len(got.Apps) != 3 {
+		t.Fatalf("list %d %s", w.Code, w.Body)
+	}
+	if a := got.Apps[0]; a.Status != "over-limit" || !strings.Contains(a.SyncError, "plan's app limit") {
+		t.Errorf("over limit: %+v", a)
+	}
+	if a := got.Apps[1]; a.Status != "not-synced" || a.SyncError == "" {
+		t.Errorf("failed: %+v", a)
+	}
+	if a := got.Apps[2]; a.Status != "registered" || a.SyncError != "" {
+		t.Errorf("registered: %+v", a)
+	}
+}
+
 type fakeApps struct {
 	kicks  int
 	addErr error

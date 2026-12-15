@@ -213,7 +213,7 @@ func TestBackoffCappedAndRetryAfter(t *testing.T) {
 	h := newHarness(t, app("A", "10.0.0.1", 80))
 	h.api.push(only(pb.DeviceMethod_LIST_APPS, func(Request) (Response, error, bool, bool) { return Response{}, nil, false, false }))
 	for i := 0; i < 12; i++ {
-		h.api.push(fail503())
+		h.api.push(timeout())
 	}
 	h.e.Step(context.Background())
 	var last time.Duration

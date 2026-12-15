@@ -64,6 +64,10 @@ type fakeAPI struct {
 	forge func(r Request) (Response, bool)
 	// directRelayed marks direct answers relayed, as a broken carrier would.
 	directRelayed bool
+	// limit, when set, refuses a whole register that would create apps past
+	// it with overLimit.
+	limit     int
+	overLimit Response
 }
 
 func newFakeAPI() *fakeAPI { return &fakeAPI{dedupe: map[string]stored{}} }
@@ -257,6 +261,15 @@ func (f *fakeAPI) register(body []byte) Response {
 			res = "updated"
 		}
 		plans[i] = plan{app: a, result: res}
+	}
+	creates := 0
+	for _, p := range plans {
+		if p.create {
+			creates++
+		}
+	}
+	if f.limit > 0 && creates > 0 && len(f.apps)+creates > f.limit {
+		return f.overLimit
 	}
 	type item struct {
 		LocalID   string  `json:"local_id"`

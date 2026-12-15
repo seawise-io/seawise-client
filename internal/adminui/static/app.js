@@ -197,6 +197,8 @@
     if (a.status === "disabled") return ["pill-off", "Disabled"];
     if (killed) return ["pill-warn pill-paused", "Paused"];
     if (pairState !== "paired" || (tunnel && (tunnel.hold_text || !tunnel.up))) return ["pill-muted", "Offline"];
+    if (a.status === "over-limit") return ["pill-warn", "Over limit"];
+    if (a.status === "not-synced") return ["pill-warn", "Not synced"];
     if (!a.subdomain) return ["pill-muted", "Syncing"];
     return ["pill-ok", "Online"];
   }
@@ -237,7 +239,7 @@
   var SORT_KEY = "seawise-agent-sort";
   var sort = { by: "", desc: false };
   try { var saved = JSON.parse(localStorage.getItem(SORT_KEY) || "{}"); if (saved.by) sort = { by: String(saved.by), desc: !!saved.desc }; } catch (e) { /* no saved order */ }
-  var STATUS_ORDER = ["Online", "Syncing", "Paused", "Offline", "Disabled"];
+  var STATUS_ORDER = ["Online", "Syncing", "Over limit", "Not synced", "Paused", "Offline", "Disabled"];
   function sortValue(a, by) {
     if (by === "name") return (a.name || a.host + ":" + a.port).toLowerCase();
     if (by === "status") { var i = STATUS_ORDER.indexOf(appStatus(a)[1]); return i < 0 ? STATUS_ORDER.length : i; }
@@ -353,9 +355,10 @@
       var reasons = (rv.reasons || []).filter(function (r) { return r !== "this machine"; });
       var note = a.account_off ? "Turned off on Seawise.io. Turn it on there to use it again."
         : a.removed_from_account ? "Removed from your Seawise.io account. Turn it on to add it back."
+        : a.sync_error && !off ? a.sync_error
         : rv.refused ? "Connections refused: " + rv.refused : reasons.length && !off ? reasonText(reasons) : "";
       if (note) {
-        main.appendChild(el("span", "app-note" + (rv.refused ? " bad" : ""), note));
+        main.appendChild(el("span", "app-note" + (rv.refused || (a.sync_error && !off) ? " bad" : ""), note));
         li.className += " is-warn";
       }
       li.appendChild(main);

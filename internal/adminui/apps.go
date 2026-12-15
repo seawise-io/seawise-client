@@ -18,6 +18,12 @@ type Apps interface {
 	Kick()
 }
 
+// syncProblems is implemented by an app sync that can say why the server
+// has not taken an app.
+type syncProblems interface {
+	Problems() map[string]string
+}
+
 type appRow struct {
 	LocalID         string `json:"local_id"`
 	Name            string `json:"name"`
@@ -32,14 +38,39 @@ type appRow struct {
 	// RemovedFromAccount: deleted on the website, kept here turned off.
 	RemovedFromAccount bool `json:"removed_from_account,omitempty"`
 	AccountOff         bool `json:"account_off,omitempty"`
+	// SyncError says why Seawise.io has not taken the app.
+	SyncError string `json:"sync_error,omitempty"`
 }
 
-func rowOf(t store.Target) appRow {
+// problemText turns an app sync refusal into the message shown for the app.
+func problemText(reason string) string {
+	switch {
+	case reason == appsync.ReasonLimit:
+		return "Over your plan's app limit. Remove an app or upgrade your plan to add it."
+	case reason == "name_taken":
+		return "Another app on your Seawise.io account has this name."
+	case reason == "account_suspended":
+		return "Your Seawise.io account is suspended."
+	case reason == "not_entitled":
+		return "Your plan does not include this app."
+	case strings.HasPrefix(reason, "status 5"):
+		return "Seawise.io could not add this app right now. Trying again soon."
+	}
+	return "Seawise.io did not add this app: " + reason + "."
+}
+
+func rowOf(t store.Target, problem string) appRow {
 	status := "local-only"
-	if t.Disabled {
+	syncErr := ""
+	switch {
+	case t.Disabled:
 		status = "disabled"
-	} else if t.ServerServiceID != "" {
+	case t.ServerServiceID != "":
 		status = "registered"
+	case problem == appsync.ReasonLimit:
+		status, syncErr = "over-limit", problemText(problem)
+	case problem != "":
+		status, syncErr = "not-synced", problemText(problem)
 	}
 	url := ""
 	if t.Subdomain != "" {
@@ -47,14 +78,18 @@ func rowOf(t store.Target) appRow {
 	}
 	return appRow{LocalID: t.LocalID, Name: t.Name, Host: t.Host, Port: t.Port, IconURL: t.IconURL,
 		ServerServiceID: t.ServerServiceID, Subdomain: t.Subdomain, Status: status, ID: t.ServerServiceID,
-		RemovedFromAccount: t.RemovedFromAccount, AccountOff: t.AccountOff, URL: url}
+		RemovedFromAccount: t.RemovedFromAccount, AccountOff: t.AccountOff, URL: url, SyncError: syncErr}
 }
 
 func (s *Server) handleAppList(w http.ResponseWriter, r *http.Request) {
 	targets := s.cfg.Store.State().Targets
+	var problems map[string]string
+	if p, ok := s.cfg.Apps.(syncProblems); ok {
+		problems = p.Problems()
+	}
 	rows := make([]appRow, 0, len(targets))
 	for _, t := range targets {
-		rows = append(rows, rowOf(t))
+		rows = append(rows, rowOf(t, problems[t.LocalID]))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"apps": rows})
 }
