@@ -35,8 +35,14 @@ const (
 	// maxDirectFails direct resends in a row fail before they wait a list
 	// period instead of the backoff.
 	maxDirectFails = 3
-	idleWait       = 30 * time.Second
+	// maxServerErrors 5xx answers in a row drop the head call; the next
+	// list derives it again from the local state.
+	maxServerErrors = 6
+	idleWait        = 30 * time.Second
 )
+
+// ReasonLimit is the refusal of an app over the plan's app limit.
+const ReasonLimit = "limit_reached"
 
 // Modes and results shown in Status.
 const (
@@ -152,7 +158,10 @@ type Engine struct {
 	// directFails counts direct resends of the head call that failed in a
 	// row.
 	directFails int
-	status      Status
+	// serverErrs counts 5xx answers to the call keyed errKey.
+	errKey     string
+	serverErrs int
+	status     Status
 
 	failRemoveTarget bool
 	saveHook         func() error
@@ -256,6 +265,17 @@ func (e *Engine) Status() Status {
 	s.Unlinked = slices.Clone(e.status.Unlinked)
 	s.Notices = slices.Clone(e.status.Notices)
 	return s
+}
+
+// Problems returns why the server has not taken an app, by local_id.
+func (e *Engine) Problems() map[string]string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := make(map[string]string, len(e.refused))
+	for id, r := range e.refused {
+		out[id] = r.reason
+	}
+	return out
 }
 
 // idle reports whether nothing is due before the next scheduled list.
@@ -426,6 +446,12 @@ func transientStatus(code int) bool {
 	return code < 200 || code == http.StatusRequestTimeout || code == http.StatusTooManyRequests || code >= 500 || (code >= 300 && code < 400)
 }
 
+// limitRefusal reports a refusal for the plan's app limit, which no retry
+// of the same call changes.
+func limitRefusal(code int, eb errorBody) bool {
+	return code >= 400 && code < 500 && (eb.Error == ReasonLimit || strings.EqualFold(eb.Code, ReasonLimit))
+}
+
 func (e *Engine) sendHead(ctx context.Context, now time.Time) time.Duration {
 	e.mu.Lock()
 	c := e.box.Calls[0]
@@ -442,6 +468,15 @@ func (e *Engine) sendHead(ctx context.Context, now time.Time) time.Duration {
 		// Never confirmed by the server: nothing to delete there.
 		e.box.Calls = e.box.Calls[1:]
 		_ = e.save()
+		e.mu.Unlock()
+		return 0
+	}
+	if c.Op == OpRegister && !c.Adopt && slices.ContainsFunc(c.LocalIDs, func(id string) bool { return slices.Contains(e.box.Deleted, id) && !e.isRetired(id) }) {
+		// An app of this call was removed here: the next list derives the
+		// register again from the apps left, and any delete it needs.
+		e.dropHead(c)
+		e.attempts = 0
+		e.listNow = true
 		e.mu.Unlock()
 		return 0
 	}
@@ -482,6 +517,7 @@ func (e *Engine) sendHead(ctx context.Context, now time.Time) time.Duration {
 		return e.backoff(now, 0, c.Op+": outcome unknown: "+err.Error())
 	}
 	eb := parseError(resp.Body)
+	limit := limitRefusal(resp.Status, eb)
 	switch {
 	case resp.Status >= 200 && resp.Status < 300:
 		if err := e.apply(c, resp.Body, resp.Relayed); err != nil {
@@ -518,10 +554,20 @@ func (e *Engine) sendHead(ctx context.Context, now time.Time) time.Duration {
 		}
 		e.status.LastResult = ResultIdentity
 		return e.backoff(now, 0, why)
-	case transientStatus(resp.Status):
+	case transientStatus(resp.Status) && !limit:
 		e.nonceRetried = false
 		e.status.LastResult = ResultRetrying
-		return e.backoff(now, resp.RetryAfter, fmt.Sprintf("%s: status %d", c.Op, resp.Status))
+		why := fmt.Sprintf("%s: status %d", c.Op, resp.Status)
+		d := e.backoff(now, resp.RetryAfter, why)
+		if resp.Status >= 500 {
+			if e.errKey != c.Key {
+				e.errKey, e.serverErrs = c.Key, 0
+			}
+			if e.serverErrs++; e.serverErrs >= maxServerErrors {
+				e.giveUp(c, now, why)
+			}
+		}
+		return d
 	}
 	e.nonceRetried = false
 	e.succeeded()
@@ -551,19 +597,22 @@ func (e *Engine) sendHead(ctx context.Context, now time.Time) time.Duration {
 		e.status.LastResult, e.status.LastError = ResultRefused, "register: name_taken"
 	default:
 		reason := eb.Error
-		if reason == "" {
+		if limit {
+			reason = ReasonLimit
+		} else if reason == "" {
 			reason = fmt.Sprintf("status %d", resp.Status)
 		}
 		e.log.Warn("call refused by the server", "op", c.Op, "status", resp.Status, "reason", reason, "local_ids", c.LocalIDs)
-		for _, id := range c.LocalIDs {
-			e.refused[id] = refusal{reason: reason, until: now.Add(e.cfg.ListEvery)}
-		}
 		if c.Op == OpRegister && len(c.LocalIDs) > 1 {
+			// Sent again one app per call, so the apps that fit are taken.
 			for _, id := range c.LocalIDs {
 				e.split[id] = true
-				e.refused[id] = refusal{reason: reason}
 			}
 			e.listNow = true
+		} else {
+			for _, id := range c.LocalIDs {
+				e.refused[id] = refusal{reason: reason, until: now.Add(e.cfg.ListEvery)}
+			}
 		}
 		e.box.Calls = e.box.Calls[1:]
 		if c.Adopt && !e.hasAdopt() {
@@ -575,12 +624,30 @@ func (e *Engine) sendHead(ctx context.Context, now time.Time) time.Duration {
 	return 0
 }
 
+// giveUp drops a head call the server keeps failing. The apps of a batch
+// go one per call; a single app waits a list period.
+func (e *Engine) giveUp(c Call, now time.Time, why string) {
+	e.log.Warn("server keeps failing a queued call; derived again from the app list", "op", c.Op, "local_ids", c.LocalIDs, "error", why)
+	if c.Op == OpRegister {
+		for _, id := range c.LocalIDs {
+			if len(c.LocalIDs) > 1 {
+				e.split[id] = true
+			} else {
+				e.refused[id] = refusal{reason: strings.TrimPrefix(why, c.Op+": "), until: now.Add(e.cfg.ListEvery)}
+			}
+		}
+	}
+	e.dropHead(c)
+	e.attempts, e.serverErrs, e.nonceRetried = 0, 0, false
+	e.listNow = true
+}
+
 // needsDirect reports a relayed answer that would drop the head call or
 // change local state other than recording a registration.
 func (e *Engine) needsDirect(c Call, resp Response) bool {
 	switch {
 	case resp.Status < 200 || resp.Status >= 300:
-		return resp.Status != http.StatusUnauthorized && !transientStatus(resp.Status)
+		return resp.Status != http.StatusUnauthorized && (!transientStatus(resp.Status) || limitRefusal(resp.Status, parseError(resp.Body)))
 	case c.Op == OpDelete:
 		return true
 	}
@@ -688,6 +755,14 @@ func (e *Engine) apply(c Call, raw []byte, relayed bool) error {
 		for _, id := range unrecorded {
 			e.log.Warn("app gone on the server, which recorded no tombstone", "local_id", id)
 			e.status.Notices = append(e.status.Notices, "delete_not_recorded_by_server:"+id)
+		}
+		// A delete frees room under the plan's limit: apps refused for it
+		// are tried again at the next list.
+		for id, r := range e.refused {
+			if r.reason == ReasonLimit {
+				delete(e.refused, id)
+				e.listNow = true
+			}
 		}
 		e.box.Calls = e.box.Calls[1:]
 		return e.save()
@@ -895,6 +970,7 @@ func (e *Engine) applyList(l listAnswer, adopting bool, now time.Time, relayed b
 		e.needConfirm()
 	}
 	removed := []string{}
+	var vanished []string
 	var notices []string
 	adoptName := map[string]string{}
 	skip := map[string]bool{}
@@ -939,6 +1015,17 @@ func (e *Engine) applyList(l listAnswer, adopting bool, now time.Time, relayed b
 		for i := range s.Targets {
 			t := &s.Targets[i]
 			a, ok := byLocal[t.LocalID]
+			if _, listed := byID[t.ServerServiceID]; !ok && !adopting && t.ServerServiceID != "" && !listed {
+				// Its server app is gone: the link and address are stale.
+				// Absence deletes nothing, so the app is registered again.
+				if !auth {
+					e.needConfirm()
+					continue
+				}
+				vanished = append(vanished, t.LocalID)
+				t.ServerServiceID, t.Subdomain, t.ServerPublic = "", "", false
+				continue
+			}
 			if !ok {
 				if !adopting || t.ServerServiceID == "" || tomb[t.LocalID] || !importedAccount ||
 					(t.Source != store.SourceV1Machine && t.Source != store.SourceV1FRPC) {
@@ -979,7 +1066,7 @@ func (e *Engine) applyList(l listAnswer, adopting bool, now time.Time, relayed b
 				}
 			}
 		}
-		if !changed && len(removed) == 0 {
+		if !changed && len(removed) == 0 && len(vanished) == 0 {
 			return errUnchanged
 		}
 		return nil
@@ -987,9 +1074,13 @@ func (e *Engine) applyList(l listAnswer, adopting bool, now time.Time, relayed b
 	if err := persisted(err); err != nil {
 		return fmt.Errorf("record app list: %w", err)
 	}
-	e.changed = e.changed || changed || len(removed) > 0
+	e.changed = e.changed || changed || len(removed) > 0 || len(vanished) > 0
 	for _, id := range removed {
 		e.log.Info("app deleted on the server; turned off here", "local_id", id)
+	}
+	for _, id := range vanished {
+		e.log.Info("app missing from the server list; registering it again", "local_id", id)
+		e.box.Registered = removeID(e.box.Registered, id)
 	}
 	if auth {
 		for _, d := range l.Deleted {
